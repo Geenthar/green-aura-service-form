@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Green Aura — Technician App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-gray-50 min-h-screen p-4">
+  <div class="max-w-lg mx-auto">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h1 class="text-xl font-bold text-gray-800">My Assigned Jobs</h1>
+        <p class="text-xs text-gray-500">Green Aura Field Service</p>
+      </div>
+      <button id="refreshBtn" class="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+        Refresh
+      </button>
+    </div>
+
+    <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-100 mb-4 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <label class="text-xs font-medium text-gray-500">Technician:</label>
+        <select id="techSelect" class="px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg bg-white font-medium">
+          <option value="Ravi Kumar">Ravi Kumar</option>
+        </select>
+      </div>
+      <select id="showFilter" class="px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">
+        <option value="active">Active Jobs</option>
+        <option value="completed">Completed</option>
+        <option value="all">All</option>
+      </select>
+    </div>
+
+    <div id="errorBox" class="hidden mb-4 p-3 rounded-lg bg-red-50 text-red-800 border border-red-200 text-sm"></div>
+    <div id="jobsList" class="space-y-4"></div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://dnmiywszmdgfnhejlgbc.supabase.co';
+    // PASTE YOUR LEGACY ANON KEY (eyJ...) INSIDE THE QUOTES BELOW
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRubWl5d3N6bWRnZm5oZWpsZ2JjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDc0NzcsImV4cCI6MjExMzA4MzQ3N30.NfB9_zhGqZ5feYNklBdi2eqEFN8CszeT6dsZg39Gcok';
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const techSelect = document.getElementById('techSelect');
+    const showFilter = document.getElementById('showFilter');
+    const jobsList = document.getElementById('jobsList');
+    const errorBox = document.getElementById('errorBox');
+    const refreshBtn = document.getElementById('refreshBtn');
+
+    async function loadJobs() {
+      errorBox.classList.add('hidden');
+      jobsList.innerHTML = `<div class="text-center text-gray-400 text-sm py-8">Loading jobs...</div>`;
+
+      const selectedTech = techSelect.value;
+      const filterMode = showFilter.value;
+
+      const { data, error } = await supabaseClient
+        .from('service_requests')
+        .select('*')
+        .eq('assigned_to', selectedTech)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        errorBox.textContent = 'Error loading jobs: ' + error.message;
+        errorBox.classList.remove('hidden');
+        jobsList.innerHTML = '';
+        return;
+      }
+
+      const filtered = (data || []).filter(job => {
+        if (filterMode === 'active') return (job.status || 'assigned') !== 'completed';
+        if (filterMode === 'completed') return job.status === 'completed';
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        jobsList.innerHTML = `<div class="bg-white p-8 rounded-xl border border-gray-100 text-center text-gray-500 text-sm">No ${filterMode === 'all' ? '' : filterMode + ' '}jobs assigned to ${selectedTech}.</div>`;
+        return;
+      }
+
+      jobsList.innerHTML = filtered.map(job => {
+        const isDone = job.status === 'completed';
+        const mapsQuery = encodeURIComponent(`${job.address || ''}, ${job.city || ''} ${job.pincode || ''}`);
+        const noteId = `note-${job.id}`;
+
+        return `
+          <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div>
+                <h2 class="text-lg font-semibold text-gray-800">${job.customer_name || 'Customer'}</h2>
+                <p class="text-xs text-gray-500">${job.appliance_type || ''} • ${job.service_type || ''}${job.brand_model ? ' • ' + job.brand_model : ''}</p>
+              </div>
+              <span class="px-2 py-0.5 text-xs font-semibold rounded-full ${isDone ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}">
+                ${isDone ? 'Completed' : 'Assigned'}
+              </span>
+            </div>
+
+            <p class="text-sm text-gray-700 mb-2">
+              <strong>Address:</strong> ${job.address || ''}, ${job.city || ''} ${job.pincode || ''}
+            </p>
+            ${job.preferred_date ? `<p class="text-xs text-gray-500 mb-2"><strong>Preferred Date:</strong> ${job.preferred_date}</p>` : ''}
+            ${job.issue_description ? `<div class="bg-gray-50 p-2.5 rounded-lg text-sm text-gray-700 mb-3"><strong>Issue:</strong> ${job.issue_description}</div>` : ''}
+
+            <div class="grid grid-cols-2 gap-2 mb-3">
+              <a href="tel:${job.phone}" class="text-center py-2 px-3 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700">
+                📞 Call Customer
+              </a>
+              <a href="https://www.google.com/maps/search/?api=1&query=${mapsQuery}" target="_blank" class="text-center py-2 px-3 bg-gray-800 text-white text-sm font-medium rounded-lg hover:bg-gray-900">
+                📍 Open Map
+              </a>
+            </div>
+
+            <div class="pt-3 border-t border-gray-100 space-y-2">
+              <textarea id="${noteId}" rows="2" placeholder="Add closure note (parts replaced, TDS, payment collected...)"
+                class="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">${job.technician_notes || ''}</textarea>
+              <div class="flex gap-2">
+                <button onclick="saveJob('${job.id}', '${noteId}', 'completed')"
+                  class="flex-1 py-2 px-3 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700">
+                  ${isDone ? 'Update Note' : 'Mark Completed'}
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function saveJob(id, noteId, status) {
+      errorBox.classList.add('hidden');
+      const noteValue = document.getElementById(noteId).value.trim();
+
+      const { error } = await supabaseClient
+        .from('service_requests')
+        .update({ technician_notes: noteValue || null, status })
+        .eq('id', id);
+
+      if (error) {
+        errorBox.textContent = 'Could not update job: ' + error.message;
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      await loadJobs();
+    }
+
+    techSelect.addEventListener('change', loadJobs);
+    showFilter.addEventListener('change', loadJobs);
+    refreshBtn.addEventListener('click', loadJobs);
+
+    loadJobs();
+  </script>
+</body>
+</html>
