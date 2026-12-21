@@ -52,7 +52,8 @@
     // PASTE YOUR LEGACY ANON KEY (eyJ...) INSIDE THE QUOTES BELOW
     const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRubWl5d3N6bWRnZm5oZWpsZ2JjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDc0NzcsImV4cCI6MjExMzA4MzQ3N30.NfB9_zhGqZ5feYNklBdi2eqEFN8CszeT6dsZg39Gcok';
 
-    const TECHNICIANS = ['Ravi Kumar'];    const ADMIN_PIN = '2027';
+    const TECHNICIANS = ['Ravi Kumar'];    
+    const ADMIN_PIN = '2027';
     if (sessionStorage.getItem('ga_admin_ok') !== '1') {
       const entered = prompt('Enter Admin PIN:');
       if (entered === ADMIN_PIN) {
