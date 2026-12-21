@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Green Aura — Admin Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 sm:p-6">
+  <div class="max-w-5xl mx-auto">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-gray-800">Green Aura Service Dashboard</h1>
+        <p class="text-sm text-gray-500">Manage RO, Chimney, and Cooktop service requests</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="./index.html" class="px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg hover:bg-gray-100">
+          + New Request
+        </a>
+        <button id="refreshBtn" class="px-3 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+          Refresh
+        </button>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-6 flex flex-wrap gap-3 items-center">
+      <select id="statusFilter" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+        <option value="all">All Statuses</option>
+        <option value="pending">Pending</option>
+        <option value="assigned">Assigned</option>
+        <option value="completed">Completed</option>
+      </select>
+      <select id="applianceFilter" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+        <option value="all">All Appliances</option>
+        <option value="RO">RO Water Purifier</option>
+        <option value="Chimney">Kitchen Chimney</option>
+        <option value="Cooktop">Gas Cooktop / Hob</option>
+      </select>
+      <span id="countBadge" class="ml-auto text-sm text-gray-500 font-medium">Loading...</span>
+    </div>
+
+    <div id="errorBox" class="hidden mb-4 p-4 rounded-lg bg-red-50 text-red-800 border border-red-200 text-sm"></div>
+    <div id="requestsList" class="space-y-4"></div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://dnmiywszmdgfnhejlgbc.supabase.co';
+    // PASTE YOUR LEGACY ANON KEY (eyJ...) INSIDE THE QUOTES BELOW
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRubWl5d3N6bWRnZm5oZWpsZ2JjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDc0NzcsImV4cCI6MjExMzA4MzQ3N30.NfB9_zhGqZ5feYNklBdi2eqEFN8CszeT6dsZg39Gcok';
+
+    const TECHNICIANS = ['Ravi Kumar'];
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const requestsList = document.getElementById('requestsList');
+    const statusFilter = document.getElementById('statusFilter');
+    const applianceFilter = document.getElementById('applianceFilter');
+    const countBadge = document.getElementById('countBadge');
+    const errorBox = document.getElementById('errorBox');
+    const refreshBtn = document.getElementById('refreshBtn');
+
+    let allRequests = [];
+
+    function statusBadgeClass(status) {
+      if (status === 'completed') return 'bg-green-100 text-green-800';
+      if (status === 'assigned') return 'bg-blue-100 text-blue-800';
+      return 'bg-amber-100 text-amber-800';
+    }
+
+    function renderRequests() {
+      const sFilter = statusFilter.value;
+      const aFilter = applianceFilter.value;
+
+      const filtered = allRequests.filter(item => {
+        const matchStatus = sFilter === 'all' || (item.status || 'pending') === sFilter;
+        const matchAppliance = aFilter === 'all' || item.appliance_type === aFilter;
+        return matchStatus && matchAppliance;
+      });
+
+      countBadge.textContent = `${filtered.length} request${filtered.length === 1 ? '' : 's'}`;
+
+      if (filtered.length === 0) {
+        requestsList.innerHTML = `<div class="bg-white p-8 rounded-xl border border-gray-100 text-center text-gray-500 text-sm">No service requests found.</div>`;
+        return;
+      }
+
+      requestsList.innerHTML = filtered.map(req => {
+        const status = req.status || 'pending';
+        const techOptions = [`<option value="">Unassigned</option>`]
+          .concat(TECHNICIANS.map(t => `<option value="${t}" ${req.assigned_to === t ? 'selected' : ''}>${t}</option>`))
+          .join('');
+        const mapsQuery = encodeURIComponent(`${req.address || ''}, ${req.city || ''} ${req.pincode || ''}`);
+
+        return `
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+            <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-lg font-semibold text-gray-800">${req.customer_name || 'Customer'}</h2>
+                <p class="text-sm text-gray-500">${req.appliance_type || ''} • ${req.service_type || ''}${req.brand_model ? ' • ' + req.brand_model : ''}</p>
+              </div>
+              <span class="px-2.5 py-1 text-xs font-semibold rounded-full capitalize ${statusBadgeClass(status)}">
+                ${status}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-gray-700 mb-3">
+              <div>
+                <strong>Phone:</strong>
+                <a href="tel:${req.phone}" class="text-blue-600 hover:underline">${req.phone || '-'}</a>
+              </div>
+              <div>
+                <strong>Preferred Date:</strong> ${req.preferred_date || 'Not specified'}
+              </div>
+              <div class="sm:col-span-2">
+                <strong>Address:</strong> ${req.address || ''}, ${req.city || ''} ${req.pincode || ''}
+                <a href="https://www.google.com/maps/search/?api=1&query=${mapsQuery}" target="_blank" class="ml-2 text-xs text-blue-600 hover:underline">Open Map ↗</a>
+              </div>
+              ${req.issue_description ? `<div class="sm:col-span-2 bg-gray-50 p-2.5 rounded-lg text-gray-600"><strong>Issue:</strong> ${req.issue_description}</div>` : ''}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 pt-3 border-t border-gray-100">
+              <div class="flex items-center gap-2">
+                <label class="text-xs font-medium text-gray-500">Technician:</label>
+                <select onchange="updateRequest('${req.id}', { assigned_to: this.value, status: this.value ? 'assigned' : 'pending' })"
+                  class="px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">
+                  ${techOptions}
+                </select>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="text-xs font-medium text-gray-500">Status:</label>
+                <select onchange="updateRequest('${req.id}', { status: this.value })"
+                  class="px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">
+                  <option value="pending" ${status === 'pending' ? 'selected' : ''}>Pending</option>
+                  <option value="assigned" ${status === 'assigned' ? 'selected' : ''}>Assigned</option>
+                  <option value="completed" ${status === 'completed' ? 'selected' : ''}>Completed</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadRequests() {
+      errorBox.classList.add('hidden');
+      countBadge.textContent = 'Loading...';
+      const { data, error } = await supabaseClient
+        .from('service_requests')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        errorBox.textContent = 'Error loading requests: ' + error.message;
+        errorBox.classList.remove('hidden');
+        countBadge.textContent = 'Error';
+        return;
+      }
+
+      allRequests = data || [];
+      renderRequests();
+    }
+
+    async function updateRequest(id, updates) {
+      errorBox.classList.add('hidden');
+      const { error } = await supabaseClient
+        .from('service_requests')
+        .update(updates)
+        .eq('id', id);
+
+      if (error) {
+        errorBox.textContent = 'Update failed: ' + error.message;
+        errorBox.classList.remove('hidden');
+        return;
+      }
+      await loadRequests();
+    }
+
+    statusFilter.addEventListener('change', renderRequests);
+    applianceFilter.addEventListener('change', renderRequests);
+    refreshBtn.addEventListener('click', loadRequests);
+
+    loadRequests();
+  </script>
+</body>
+</html>
