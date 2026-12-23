@@ -52,7 +52,11 @@
     // PASTE YOUR LEGACY ANON KEY (eyJ...) INSIDE THE QUOTES BELOW
     const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRubWl5d3N6bWRnZm5oZWpsZ2JjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDc0NzcsImV4cCI6MjExMzA4MzQ3N30.NfB9_zhGqZ5feYNklBdi2eqEFN8CszeT6dsZg39Gcok';
 
-    const TECHNICIANS = ['Ravi Kumar'];    
+    const TECHNICIANS = ['Ravi Kumar'];
+const TECH_PHONES = {
+  'Ravi Kumar': '919887035173')
+};
+    
     const ADMIN_PIN = '2027';
     if (sessionStorage.getItem('ga_admin_ok') !== '1') {
       const entered = prompt('Enter Admin PIN:');
@@ -151,6 +155,41 @@
                 </select>
               </div>
             </div>
+                        <div class="flex flex-wrap gap-2 mt-3 pt-3 border-t border-gray-100">
+              ${(() => {
+                const techNum = req.assigned_to ? (TECH_PHONES[req.assigned_to] || '') : '';
+                const mapsLink = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
+                const techMsg = encodeURIComponent(
+                  `New Green Aura Job Assigned:\n` +
+                  `Customer: ${req.customer_name || '-'}\n` +
+                  `Phone: ${req.phone || '-'}\n` +
+                  `Service: ${req.appliance_type || ''} - ${req.service_type || ''}\n` +
+                  `Issue: ${req.issue_description || '-'}\n` +
+                  `Address: ${req.address || ''}, ${req.city || ''} ${req.pincode || ''}\n` +
+                  `Map: ${mapsLink}`
+                );
+                const cleanCustPhone = (req.phone || '').replace(/\D/g, '');
+                const custWaPhone = cleanCustPhone.length === 10 ? '91' + cleanCustPhone : cleanCustPhone;
+                const custMsg = encodeURIComponent(
+                  `Namaste ${req.customer_name || ''}, your Green Aura service request for ${req.appliance_type || 'your appliance'} is ${req.assigned_to ? 'assigned to ' + req.assigned_to : 'received'}. Our team will contact you shortly.`
+                );
+                return `
+                  ${req.assigned_to ? `
+                    <a href="https://wa.me/${techNum}?text=${techMsg}" target="_blank"
+                      class="px-3 py-1.5 text-xs font-medium bg-green-600 text-white rounded-lg hover:bg-green-700">
+                      📲 Send to ${req.assigned_to} (WhatsApp)
+                    </a>
+                  ` : ''}
+                  ${custWaPhone ? `
+                    <a href="https://wa.me/${custWaPhone}?text=${custMsg}" target="_blank"
+                      class="px-3 py-1.5 text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg hover:bg-emerald-100">
+                      💬 Message Customer
+                    </a>
+                  ` : ''}
+                `;
+              })()}
+            </div>
+
           </div>
         `;
       }).join('');
