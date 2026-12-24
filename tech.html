@@ -87,6 +87,8 @@
         const isDone = job.status === 'completed';
         const mapsQuery = encodeURIComponent(`${job.address || ''}, ${job.city || ''} ${job.pincode || ''}`);
         const noteId = `note-${job.id}`;
+        const photoId = `photo-${job.id}`;
+        const btnId = `btn-${job.id}`;
 
         return `
           <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
@@ -118,10 +120,18 @@
             <div class="pt-3 border-t border-gray-100 space-y-2">
               <textarea id="${noteId}" rows="2" placeholder="Add closure note (parts replaced, TDS, payment collected...)"
                 class="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">${job.technician_notes || ''}</textarea>
-              <div class="flex gap-2">
-                <button onclick="saveJob('${job.id}', '${noteId}', 'completed')"
-                  class="flex-1 py-2 px-3 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700">
-                  ${isDone ? 'Update Note' : 'Mark Completed'}
+
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-medium text-gray-600">📷 Closure Photo (optional — camera or gallery):</label>
+                <input id="${photoId}" type="file" accept="image/*" capture="environment"
+                  class="text-xs text-gray-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200" />
+                ${job.photo_url ? `<a href="${job.photo_url}" target="_blank" class="text-xs text-blue-600 hover:underline mt-1">View uploaded photo ↗</a>` : ''}
+              </div>
+
+              <div class="flex gap-2 pt-1">
+                <button id="${btnId}" onclick="saveJob('${job.id}', '${noteId}', '${photoId}', '${btnId}', 'completed')"
+                  class="flex-1 py-2 px-3 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50">
+                  ${isDone ? 'Update Note / Photo' : 'Mark Completed'}
                 </button>
               </div>
             </div>
@@ -130,18 +140,58 @@
       }).join('');
     }
 
-    async function saveJob(id, noteId, status) {
+    async function saveJob(id, noteId, photoId, btnId, status) {
       errorBox.classList.add('hidden');
       const noteValue = document.getElementById(noteId).value.trim();
+      const fileInput = document.getElementById(photoId);
+      const btn = document.getElementById(btnId);
+
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      let uploadedPhotoUrl = null;
+
+      if (fileInput && fileInput.files && fileInput.files[0]) {
+        const file = fileInput.files[0];
+        const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+        const filePath = `${id}/${Date.now()}.${ext}`;
+
+        const { error: uploadError } = await supabaseClient
+          .storage
+          .from('job-photos')
+          .upload(filePath, file, { upsert: true });
+
+        if (uploadError) {
+          errorBox.textContent = 'Photo upload failed: ' + uploadError.message;
+          errorBox.classList.remove('hidden');
+          btn.disabled = false;
+          btn.textContent = 'Retry Save';
+          return;
+        }
+
+        const { data: publicUrlData } = supabaseClient
+          .storage
+          .from('job-photos')
+          .getPublicUrl(filePath);
+
+        uploadedPhotoUrl = publicUrlData.publicUrl;
+      }
+
+      const updates = { technician_notes: noteValue || null, status };
+      if (uploadedPhotoUrl) {
+        updates.photo_url = uploadedPhotoUrl;
+      }
 
       const { error } = await supabaseClient
         .from('service_requests')
-        .update({ technician_notes: noteValue || null, status })
+        .update(updates)
         .eq('id', id);
 
       if (error) {
         errorBox.textContent = 'Could not update job: ' + error.message;
         errorBox.classList.remove('hidden');
+        btn.disabled = false;
+        btn.textContent = 'Retry Save';
         return;
       }
 
