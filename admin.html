@@ -16,18 +16,27 @@
         <h1 class="text-2xl font-bold text-gray-800">Green Aura Service Dashboard</h1>
         <p class="text-sm text-gray-500">Manage RO, Chimney, and Cooktop service requests</p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <a href="./index.html" class="px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg hover:bg-gray-100">
           + New Request
         </a>
+        <button id="exportCsvBtn" class="px-3 py-2 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700">
+          ⬇ Export CSV
+        </button>
         <button id="refreshBtn" class="px-3 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
           Refresh
         </button>
       </div>
     </div>
 
-    <!-- Filters -->
+    <!-- Search & Filters -->
     <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-6 flex flex-wrap gap-3 items-center">
+      <input
+        id="searchInput"
+        type="text"
+        placeholder="Search name, phone, address, or model..."
+        class="flex-1 min-w-[200px] px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+      />
       <select id="statusFilter" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
         <option value="all">All Statuses</option>
         <option value="pending">Pending</option>
@@ -40,7 +49,7 @@
         <option value="Chimney">Kitchen Chimney</option>
         <option value="Cooktop">Gas Cooktop / Hob</option>
       </select>
-      <span id="countBadge" class="ml-auto text-sm text-gray-500 font-medium">Loading...</span>
+      <span id="countBadge" class="text-sm text-gray-500 font-medium">Loading...</span>
     </div>
 
     <div id="errorBox" class="hidden mb-4 p-4 rounded-lg bg-red-50 text-red-800 border border-red-200 text-sm"></div>
@@ -50,11 +59,11 @@
   <script>
     const SUPABASE_URL = 'https://dnmiywszmdgfnhejlgbc.supabase.co';
     // PASTE YOUR LEGACY ANON KEY (eyJ...) INSIDE THE QUOTES BELOW
-    const SUPABASE_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRubWl5d3N6bWRnZm5oZWpsZ2JjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDc0NzcsImV4cCI6MjExMzA4MzQ3N30.NfB9_zhGqZ5feYNklBdi2eqEFN8CszeT6dsZg39Gcok';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRubWl5d3N6bWRnZm5oZWpsZ2JjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDc0NzcsImV4cCI6MjExMzA4MzQ3N30.NfB9_zhGqZ5feYNklBdi2eqEFN8CszeT6dsZg39Gcok';
 
     const TECHNICIANS = ['Ravi Kumar'];
     const TECH_PHONES = {
-      'Ravi Kumar': '919887035173'
+      'Ravi Kumar': '919887035173')
     };
 
     const ADMIN_PIN = '2027';
@@ -71,13 +80,16 @@
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     const requestsList = document.getElementById('requestsList');
+    const searchInput = document.getElementById('searchInput');
     const statusFilter = document.getElementById('statusFilter');
     const applianceFilter = document.getElementById('applianceFilter');
     const countBadge = document.getElementById('countBadge');
     const errorBox = document.getElementById('errorBox');
     const refreshBtn = document.getElementById('refreshBtn');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
 
     let allRequests = [];
+    let currentFiltered = [];
 
     function statusBadgeClass(status) {
       if (status === 'completed') return 'bg-green-100 text-green-800';
@@ -85,24 +97,99 @@
       return 'bg-amber-100 text-amber-800';
     }
 
+    function escapeCsv(val) {
+      const str = String(val ?? '');
+      if (/[",\n]/.test(str)) {
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+      return str;
+    }
+
+    function exportToCsv() {
+      if (currentFiltered.length === 0) {
+        alert('No requests to export.');
+        return;
+      }
+
+      const headers = [
+        'Date Created',
+        'Customer Name',
+        'Phone',
+        'Appliance',
+        'Service Type',
+        'Brand/Model',
+        'Issue',
+        'Address',
+        'City',
+        'Pincode',
+        'Preferred Date',
+        'Assigned To',
+        'Status',
+        'Technician Notes'
+      ];
+
+      const rows = currentFiltered.map(r => [
+        r.created_at ? new Date(r.created_at).toLocaleString('en-IN') : '',
+        r.customer_name || '',
+        r.phone || '',
+        r.appliance_type || '',
+        r.service_type || '',
+        r.brand_model || '',
+        r.issue_description || '',
+        r.address || '',
+        r.city || '',
+        r.pincode || '',
+        r.preferred_date || '',
+        r.assigned_to || '',
+        r.status || 'pending',
+        r.technician_notes || ''
+      ]);
+
+      const csvContent = [headers, ...rows]
+        .map(row => row.map(escapeCsv).join(','))
+        .join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `green-aura-service-logs-${today}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
     function renderRequests() {
+      const q = searchInput.value.trim().toLowerCase();
       const sFilter = statusFilter.value;
       const aFilter = applianceFilter.value;
 
-      const filtered = allRequests.filter(item => {
+      currentFiltered = allRequests.filter(item => {
         const matchStatus = sFilter === 'all' || (item.status || 'pending') === sFilter;
         const matchAppliance = aFilter === 'all' || item.appliance_type === aFilter;
-        return matchStatus && matchAppliance;
+        const matchSearch = !q || [
+          item.customer_name,
+          item.phone,
+          item.address,
+          item.city,
+          item.pincode,
+          item.brand_model,
+          item.issue_description,
+          item.assigned_to
+        ].some(field => (field || '').toLowerCase().includes(q));
+        return matchStatus && matchAppliance && matchSearch;
       });
 
-      countBadge.textContent = `${filtered.length} request${filtered.length === 1 ? '' : 's'}`;
+      countBadge.textContent = `${currentFiltered.length} request${currentFiltered.length === 1 ? '' : 's'}`;
 
-      if (filtered.length === 0) {
+      if (currentFiltered.length === 0) {
         requestsList.innerHTML = `<div class="bg-white p-8 rounded-xl border border-gray-100 text-center text-gray-500 text-sm">No service requests found.</div>`;
         return;
       }
 
-      requestsList.innerHTML = filtered.map(req => {
+      requestsList.innerHTML = currentFiltered.map(req => {
         const status = req.status || 'pending';
         const techOptions = [`<option value="">Unassigned</option>`]
           .concat(TECHNICIANS.map(t => `<option value="${t}" ${req.assigned_to === t ? 'selected' : ''}>${t}</option>`))
@@ -152,6 +239,8 @@
                 <a href="${mapsLink}" target="_blank" class="ml-2 text-xs text-blue-600 hover:underline">Open Map ↗</a>
               </div>
               ${req.issue_description ? `<div class="sm:col-span-2 bg-gray-50 p-2.5 rounded-lg text-gray-600"><strong>Issue:</strong> ${req.issue_description}</div>` : ''}
+              ${req.technician_notes ? `<div class="sm:col-span-2 bg-blue-50 p-2.5 rounded-lg text-blue-800"><strong>Tech Note:</strong> ${req.technician_notes}</div>` : ''}
+              ${req.photo_url ? `<div class="sm:col-span-2"><a href="${req.photo_url}" target="_blank" class="text-xs font-medium text-blue-600 hover:underline">📷 View Job Closure Photo ↗</a></div>` : ''}
             </div>
 
             <div class="flex flex-wrap items-center gap-3 pt-3 border-t border-gray-100">
@@ -226,9 +315,11 @@
       await loadRequests();
     }
 
+    searchInput.addEventListener('input', renderRequests);
     statusFilter.addEventListener('change', renderRequests);
     applianceFilter.addEventListener('change', renderRequests);
     refreshBtn.addEventListener('click', loadRequests);
+    exportCsvBtn.addEventListener('click', exportToCsv);
 
     loadRequests();
   </script>
