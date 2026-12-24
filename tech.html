@@ -10,15 +10,45 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-gray-50 min-h-screen p-4">
-  <div class="max-w-lg mx-auto">
+
+  <!-- Login Screen -->
+  <div id="loginView" class="max-w-sm mx-auto mt-16 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+    <h1 class="text-xl font-bold text-gray-800 mb-1">Technician Login</h1>
+    <p class="text-xs text-gray-500 mb-5">Green Aura Field Service</p>
+    <div id="loginError" class="hidden mb-3 p-3 rounded-lg bg-red-50 text-red-700 text-xs border border-red-200"></div>
+    <form id="loginForm" class="space-y-3">
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">Email</label>
+        <input id="emailInput" type="email" required placeholder="tech@example.com"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">Password</label>
+        <input id="passwordInput" type="password" required placeholder="••••••••"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      <button id="loginBtn" type="submit"
+        class="w-full py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700">
+        Sign In
+      </button>
+    </form>
+  </div>
+
+  <!-- Jobs App (hidden until signed in) -->
+  <div id="appView" class="hidden max-w-lg mx-auto">
     <div class="flex items-center justify-between mb-4">
       <div>
         <h1 class="text-xl font-bold text-gray-800">My Assigned Jobs</h1>
         <p class="text-xs text-gray-500">Green Aura Field Service</p>
       </div>
-      <button id="refreshBtn" class="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-        Refresh
-      </button>
+      <div class="flex items-center gap-2">
+        <button id="refreshBtn" class="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+          Refresh
+        </button>
+        <button id="logoutBtn" class="px-2.5 py-1.5 text-sm bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300">
+          Sign Out
+        </button>
+      </div>
     </div>
 
     <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-100 mb-4 flex items-center justify-between gap-3">
@@ -46,11 +76,66 @@
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+    const loginView = document.getElementById('loginView');
+    const appView = document.getElementById('appView');
+    const loginForm = document.getElementById('loginForm');
+    const loginError = document.getElementById('loginError');
+    const loginBtn = document.getElementById('loginBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+
     const techSelect = document.getElementById('techSelect');
     const showFilter = document.getElementById('showFilter');
     const jobsList = document.getElementById('jobsList');
     const errorBox = document.getElementById('errorBox');
     const refreshBtn = document.getElementById('refreshBtn');
+
+    function showApp() {
+      loginView.classList.add('hidden');
+      appView.classList.remove('hidden');
+      loadJobs();
+    }
+
+    function showLogin() {
+      appView.classList.add('hidden');
+      loginView.classList.remove('hidden');
+    }
+
+    async function checkSession() {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session) {
+        showApp();
+      } else {
+        showLogin();
+      }
+    }
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginError.classList.add('hidden');
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Signing in...';
+
+      const email = document.getElementById('emailInput').value.trim();
+      const password = document.getElementById('passwordInput').value;
+
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+      loginBtn.disabled = false;
+      loginBtn.textContent = 'Sign In';
+
+      if (error) {
+        loginError.textContent = error.message;
+        loginError.classList.remove('hidden');
+        return;
+      }
+
+      showApp();
+    });
+
+    logoutBtn.addEventListener('click', async () => {
+      await supabaseClient.auth.signOut();
+      showLogin();
+    });
 
     async function loadJobs() {
       errorBox.classList.add('hidden');
@@ -202,7 +287,7 @@
     showFilter.addEventListener('change', loadJobs);
     refreshBtn.addEventListener('click', loadJobs);
 
-    loadJobs();
+    checkSession();
   </script>
 </body>
 </html>
