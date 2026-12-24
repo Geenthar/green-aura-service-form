@@ -2,78 +2,113 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Green Aura — Technician App</title>
- <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="icon" type="image/png" href="./logo.png" />
   <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#16a34a" />
+  <meta name="theme-color" content="#15803d" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body class="bg-gray-50 min-h-screen p-4">
+<body class="bg-slate-100 min-h-screen font-sans text-slate-800 antialiased">
 
   <!-- Login Screen -->
-  <div id="loginView" class="max-w-sm mx-auto mt-16 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-    <h1 class="text-xl font-bold text-gray-800 mb-1">Technician Login</h1>
-    <p class="text-xs text-gray-500 mb-5">Green Aura Field Service</p>
-    <div id="loginError" class="hidden mb-3 p-3 rounded-lg bg-red-50 text-red-700 text-xs border border-red-200"></div>
-    <form id="loginForm" class="space-y-3">
-      <div>
-        <label class="block text-xs font-medium text-gray-600 mb-1">Email</label>
-        <input id="emailInput" type="email" required placeholder="tech@example.com"
-          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+  <div id="loginView" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-emerald-700 via-green-700 to-teal-800">
+    <div class="w-full max-w-sm bg-white p-7 rounded-2xl shadow-2xl">
+      <div class="flex flex-col items-center text-center mb-6">
+        <img src="./logo.png" alt="Green Aura" class="h-16 w-auto object-contain mb-3" />
+        <p class="text-xs text-slate-500 mt-1">Field Service • Technician Portal</p>
       </div>
-      <div>
-        <label class="block text-xs font-medium text-gray-600 mb-1">Password</label>
-        <input id="passwordInput" type="password" required placeholder="••••••••"
-          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-      </div>
-      <button id="loginBtn" type="submit"
-        class="w-full py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700">
-        Sign In
-      </button>
-    </form>
+      <div id="loginError" class="hidden mb-4 p-3 rounded-xl bg-red-50 text-red-700 text-xs border border-red-200"></div>
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Email</label>
+          <input id="emailInput" type="email" required placeholder="tech@example.com"
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-600 focus:border-green-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Password</label>
+          <input id="passwordInput" type="password" required placeholder="••••••••"
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-600 focus:border-green-600" />
+        </div>
+        <button id="loginBtn" type="submit"
+          class="w-full py-3 bg-green-600 text-white text-sm font-semibold rounded-xl shadow-md hover:bg-green-700 active:scale-[0.99] transition">
+          Sign In to Jobs
+        </button>
+      </form>
+    </div>
   </div>
 
-  <!-- Jobs App (hidden until signed in) -->
-  <div id="appView" class="hidden max-w-lg mx-auto">
-    <div class="flex items-center justify-between mb-4">
-      <div>
-        <h1 class="text-xl font-bold text-gray-800">My Assigned Jobs</h1>
-        <p class="text-xs text-gray-500">Green Aura Field Service</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="refreshBtn" class="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-          Refresh
-        </button>
-        <button id="logoutBtn" class="px-2.5 py-1.5 text-sm bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300">
-          Sign Out
-        </button>
-      </div>
-    </div>
+  <!-- Main App View -->
+  <div id="appView" class="hidden pb-24">
 
-    <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-100 mb-4 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-2">
-        <label class="text-xs font-medium text-gray-500">Technician:</label>
-        <select id="techSelect" class="px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg bg-white font-medium">
-          <option value="Ravi Kumar">Ravi Kumar</option>
+    <!-- Sticky Branded Header -->
+    <header class="sticky top-0 z-30 bg-green-700 text-white shadow-md">
+      <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="bg-white px-2.5 py-1 rounded-xl shadow-sm flex items-center">
+            <img src="./logo.png" alt="Green Aura" class="h-7 w-auto object-contain" />
+          </div>
+          <span class="text-[11px] text-green-100 hidden sm:inline">Field App</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="refreshBtn" class="px-2.5 py-1.5 text-xs font-semibold bg-green-600 border border-white/20 text-white rounded-lg hover:bg-green-500">
+            Refresh
+          </button>
+          <button id="logoutBtn" class="px-2.5 py-1.5 text-xs font-medium bg-white/10 text-white rounded-lg hover:bg-white/20">
+            Exit
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-lg mx-auto px-4 pt-4">
+      <!-- Technician & Filter Bar -->
+      <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200/80 mb-4 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Tech:</label>
+          <select id="techSelect" class="px-2.5 py-1.5 text-sm border border-slate-200 rounded-xl bg-slate-50 font-semibold text-slate-800">
+            <option value="Ravi Kumar">Ravi Kumar</option>
+          </select>
+        </div>
+        <select id="showFilter" class="px-2.5 py-1.5 text-xs sm:text-sm border border-slate-200 rounded-xl bg-slate-50 font-medium">
+          <option value="active">Active Jobs</option>
+          <option value="completed">Completed</option>
+          <option value="all">All</option>
         </select>
       </div>
-      <select id="showFilter" class="px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">
-        <option value="active">Active Jobs</option>
-        <option value="completed">Completed</option>
-        <option value="all">All</option>
-      </select>
-    </div>
 
-    <div id="errorBox" class="hidden mb-4 p-3 rounded-lg bg-red-50 text-red-800 border border-red-200 text-sm"></div>
-    <div id="jobsList" class="space-y-4"></div>
+      <div id="errorBox" class="hidden mb-4 p-3 rounded-xl bg-red-50 text-red-800 border border-red-200 text-sm"></div>
+      <div id="jobsList" class="space-y-3.5"></div>
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+      <div class="max-w-lg mx-auto grid grid-cols-4 text-[11px] font-medium text-slate-600">
+        <button onclick="setTab('active')" data-tab="active" class="tab-btn py-2.5 flex flex-col items-center gap-0.5 text-green-700 font-semibold">
+          <span class="text-base leading-none">🛠️</span>
+          <span>Active</span>
+        </button>
+        <button onclick="setTab('completed')" data-tab="completed" class="tab-btn py-2.5 flex flex-col items-center gap-0.5">
+          <span class="text-base leading-none">✅</span>
+          <span>Done</span>
+        </button>
+        <button onclick="setTab('all')" data-tab="all" class="tab-btn py-2.5 flex flex-col items-center gap-0.5">
+          <span class="text-base leading-none">📋</span>
+          <span>All</span>
+        </button>
+        <button onclick="loadJobs()" class="py-2.5 flex flex-col items-center gap-0.5">
+          <span class="text-base leading-none">🔄</span>
+          <span>Refresh</span>
+        </button>
+      </div>
+    </nav>
   </div>
 
   <script>
     const SUPABASE_URL = 'https://dnmiywszmdgfnhejlgbc.supabase.co';
     // PASTE YOUR LEGACY ANON KEY (eyJ...) INSIDE THE QUOTES BELOW
-    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRubWl5d3N6bWRnZm5oZWpsZ2JjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDc0NzcsImV4cCI6MjExMzA4MzQ3N30.NfB9_zhGqZ5feYNklBdi2eqEFN8CszeT6dsZg39Gcok';
+    const SUPABASE_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRubWl5d3N6bWRnZm5oZWpsZ2JjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDc0NzcsImV4cCI6MjExMzA4MzQ3N30.NfB9_zhGqZ5feYNklBdi2eqEFN8CszeT6dsZg39Gcok';
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -90,6 +125,17 @@
     const errorBox = document.getElementById('errorBox');
     const refreshBtn = document.getElementById('refreshBtn');
 
+    function setTab(mode) {
+      showFilter.value = mode;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === mode;
+        btn.classList.toggle('text-green-700', active);
+        btn.classList.toggle('font-semibold', active);
+        btn.classList.toggle('text-slate-500', !active);
+      });
+      loadJobs();
+    }
+
     function showApp() {
       loginView.classList.add('hidden');
       appView.classList.remove('hidden');
@@ -103,11 +149,8 @@
 
     async function checkSession() {
       const { data: { session } } = await supabaseClient.auth.getSession();
-      if (session) {
-        showApp();
-      } else {
-        showLogin();
-      }
+      if (session) showApp();
+      else showLogin();
     }
 
     loginForm.addEventListener('submit', async (e) => {
@@ -122,7 +165,7 @@
       const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
 
       loginBtn.disabled = false;
-      loginBtn.textContent = 'Sign In';
+      loginBtn.textContent = 'Sign In to Jobs';
 
       if (error) {
         loginError.textContent = error.message;
@@ -140,7 +183,7 @@
 
     async function loadJobs() {
       errorBox.classList.add('hidden');
-      jobsList.innerHTML = `<div class="text-center text-gray-400 text-sm py-8">Loading jobs...</div>`;
+      jobsList.innerHTML = `<div class="text-center text-slate-400 text-sm py-8">Loading jobs...</div>`;
 
       const selectedTech = techSelect.value;
       const filterMode = showFilter.value;
@@ -165,7 +208,7 @@
       });
 
       if (filtered.length === 0) {
-        jobsList.innerHTML = `<div class="bg-white p-8 rounded-xl border border-gray-100 text-center text-gray-500 text-sm">No ${filterMode === 'all' ? '' : filterMode + ' '}jobs assigned to ${selectedTech}.</div>`;
+        jobsList.innerHTML = `<div class="bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-500 text-sm">No ${filterMode === 'all' ? '' : filterMode + ' '}jobs assigned to ${selectedTech}.</div>`;
         return;
       }
 
@@ -177,51 +220,49 @@
         const btnId = `btn-${job.id}`;
 
         return `
-          <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+          <article class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
             <div class="flex items-start justify-between gap-2 mb-2">
               <div>
-                <h2 class="text-lg font-semibold text-gray-800">${job.customer_name || 'Customer'}</h2>
-                <p class="text-xs text-gray-500">${job.appliance_type || ''} • ${job.service_type || ''}${job.brand_model ? ' • ' + job.brand_model : ''}</p>
+                <h2 class="text-base sm:text-lg font-bold text-slate-900">${job.customer_name || 'Customer'}</h2>
+                <p class="text-xs text-slate-500 font-medium">${job.appliance_type || ''} • ${job.service_type || ''}${job.brand_model ? ' • ' + job.brand_model : ''}</p>
               </div>
-              <span class="px-2 py-0.5 text-xs font-semibold rounded-full ${isDone ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}">
+              <span class="px-2.5 py-0.5 text-[11px] font-bold rounded-full ${isDone ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-blue-100 text-blue-800 border border-blue-200'}">
                 ${isDone ? 'Completed' : 'Assigned'}
               </span>
             </div>
 
-            <p class="text-sm text-gray-700 mb-2">
+            <p class="text-sm text-slate-700 mb-2">
               <strong>Address:</strong> ${job.address || ''}, ${job.city || ''} ${job.pincode || ''}
             </p>
-            ${job.preferred_date ? `<p class="text-xs text-gray-500 mb-2"><strong>Preferred Date:</strong> ${job.preferred_date}</p>` : ''}
-            ${job.issue_description ? `<div class="bg-gray-50 p-2.5 rounded-lg text-sm text-gray-700 mb-3"><strong>Issue:</strong> ${job.issue_description}</div>` : ''}
+            ${job.preferred_date ? `<p class="text-xs text-slate-500 mb-2"><strong>Preferred Date:</strong> ${job.preferred_date}</p>` : ''}
+            ${job.issue_description ? `<div class="bg-slate-50 border border-slate-100 p-2.5 rounded-xl text-sm text-slate-700 mb-3"><strong>Issue:</strong> ${job.issue_description}</div>` : ''}
 
             <div class="grid grid-cols-2 gap-2 mb-3">
-              <a href="tel:${job.phone}" class="text-center py-2 px-3 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700">
+              <a href="tel:${job.phone}" class="text-center py-2.5 px-3 bg-green-600 text-white text-sm font-semibold rounded-xl hover:bg-green-700 shadow-sm">
                 📞 Call Customer
               </a>
-              <a href="https://www.google.com/maps/search/?api=1&query=${mapsQuery}" target="_blank" class="text-center py-2 px-3 bg-gray-800 text-white text-sm font-medium rounded-lg hover:bg-gray-900">
+              <a href="https://www.google.com/maps/search/?api=1&query=${mapsQuery}" target="_blank" class="text-center py-2.5 px-3 bg-slate-800 text-white text-sm font-semibold rounded-xl hover:bg-slate-900 shadow-sm">
                 📍 Open Map
               </a>
             </div>
 
-            <div class="pt-3 border-t border-gray-100 space-y-2">
-              <textarea id="${noteId}" rows="2" placeholder="Add closure note (parts replaced, TDS, payment collected...)"
-                class="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">${job.technician_notes || ''}</textarea>
+            <div class="pt-3 border-t border-slate-100 space-y-2.5">
+              <textarea id="${noteId}" rows="2" placeholder="Closure note (parts replaced, TDS, payment...)"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-600">${job.technician_notes || ''}</textarea>
 
               <div class="flex flex-col gap-1">
-                <label class="text-xs font-medium text-gray-600">📷 Closure Photo (optional — camera or gallery):</label>
+                <label class="text-xs font-semibold text-slate-600">📷 Closure Photo (camera or gallery):</label>
                 <input id="${photoId}" type="file" accept="image/*" capture="environment"
-                  class="text-xs text-gray-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200" />
-                ${job.photo_url ? `<a href="${job.photo_url}" target="_blank" class="text-xs text-blue-600 hover:underline mt-1">View uploaded photo ↗</a>` : ''}
+                  class="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200" />
+                ${job.photo_url ? `<a href="${job.photo_url}" target="_blank" class="text-xs font-semibold text-blue-600 hover:underline mt-1">View uploaded photo ↗</a>` : ''}
               </div>
 
-              <div class="flex gap-2 pt-1">
-                <button id="${btnId}" onclick="saveJob('${job.id}', '${noteId}', '${photoId}', '${btnId}', 'completed')"
-                  class="flex-1 py-2 px-3 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50">
-                  ${isDone ? 'Update Note / Photo' : 'Mark Completed'}
-                </button>
-              </div>
+              <button id="${btnId}" onclick="saveJob('${job.id}', '${noteId}', '${photoId}', '${btnId}', 'completed')"
+                class="w-full py-2.5 px-3 bg-green-600 text-white text-sm font-semibold rounded-xl hover:bg-green-700 shadow-sm disabled:opacity-50">
+                ${isDone ? 'Update Note / Photo' : 'Mark Job Completed'}
+              </button>
             </div>
-          </div>
+          </article>
         `;
       }).join('');
     }
@@ -264,9 +305,7 @@
       }
 
       const updates = { technician_notes: noteValue || null, status };
-      if (uploadedPhotoUrl) {
-        updates.photo_url = uploadedPhotoUrl;
-      }
+      if (uploadedPhotoUrl) updates.photo_url = uploadedPhotoUrl;
 
       const { error } = await supabaseClient
         .from('service_requests')
