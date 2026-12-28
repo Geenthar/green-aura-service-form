@@ -73,9 +73,12 @@
           <label class="text-xs font-semibold text-slate-500 uppercase">Month:</label>
           <input id="monthFilter" type="month" class="px-2.5 py-1.5 text-sm border border-slate-200 rounded-xl bg-slate-50 font-medium" />
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button onclick="exportVisitsCsv()" class="px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-xl hover:bg-green-700">
             ⬇ Visits CSV
+          </button>
+          <button onclick="exportAttendanceCsv()" class="px-3 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded-xl hover:bg-blue-700">
+            ⬇ Attendance CSV
           </button>
           <button onclick="exportDealersCsv()" class="px-3 py-1.5 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900">
             ⬇ Dealers CSV
@@ -84,7 +87,7 @@
       </div>
 
       <!-- KPI Summary Cards -->
-      <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <section class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
           <p class="text-[11px] font-semibold text-slate-500 uppercase">Total Visits</p>
           <p id="kpiVisits" class="text-2xl font-bold text-slate-900 mt-1">0</p>
@@ -98,14 +101,19 @@
           <p id="kpiCollected" class="text-2xl font-bold text-blue-700 mt-1">₹0</p>
         </div>
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
+          <p class="text-[11px] font-semibold text-purple-600 uppercase">Total KM (Mo)</p>
+          <p id="kpiKm" class="text-2xl font-bold text-purple-700 mt-1">0 km</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 col-span-2 sm:col-span-1">
           <p class="text-[11px] font-semibold text-amber-600 uppercase">Total Dealers</p>
           <p id="kpiDealers" class="text-2xl font-bold text-amber-600 mt-1">0</p>
         </div>
       </section>
 
-      <!-- Desktop Tabs -->
+      <!-- Tabs -->
       <div class="flex flex-wrap gap-2">
         <button onclick="switchTab('visits')" id="tabBtnVisits" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-green-700 text-white">Visits & Selfies</button>
+        <button onclick="switchTab('attendance')" id="tabBtnAttendance" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-white text-slate-700 border border-slate-200">Attendance & KM</button>
         <button onclick="switchTab('team')" id="tabBtnTeam" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-white text-slate-700 border border-slate-200">Team Performance</button>
         <button onclick="switchTab('dealers')" id="tabBtnDealers" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-white text-slate-700 border border-slate-200">Dealer Master DB</button>
         <button onclick="switchTab('followups')" id="tabBtnFollowups" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-white text-slate-700 border border-slate-200">Follow-ups & Cheques</button>
@@ -123,7 +131,27 @@
         <div id="visitsList" class="space-y-3"></div>
       </section>
 
-      <!-- TAB 2: TEAM PERFORMANCE LEADERBOARD -->
+      <!-- TAB 2: ATTENDANCE & KM -->
+      <section id="panelAttendance" class="hidden space-y-3">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3">Date</th>
+                <th class="px-4 py-3">Salesperson</th>
+                <th class="px-4 py-3">Punch In</th>
+                <th class="px-4 py-3">Punch Out</th>
+                <th class="px-4 py-3 text-right">Start KM</th>
+                <th class="px-4 py-3 text-right">End KM</th>
+                <th class="px-4 py-3 text-right">Total KM</th>
+              </tr>
+            </thead>
+            <tbody id="attendanceTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 3: TEAM PERFORMANCE LEADERBOARD -->
       <section id="panelTeam" class="hidden">
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-x-auto">
           <table class="w-full text-sm text-left">
@@ -132,6 +160,7 @@
                 <th class="px-4 py-3">Salesperson</th>
                 <th class="px-4 py-3 text-right">Visits</th>
                 <th class="px-4 py-3 text-right">Avg Time</th>
+                <th class="px-4 py-3 text-right">Total KM</th>
                 <th class="px-4 py-3 text-right">Orders (₹)</th>
                 <th class="px-4 py-3 text-right">Collected (₹)</th>
                 <th class="px-4 py-3 text-right">Cheques</th>
@@ -142,14 +171,14 @@
         </div>
       </section>
 
-      <!-- TAB 3: MASTER DEALER DATABASE -->
+      <!-- TAB 4: MASTER DEALER DATABASE -->
       <section id="panelDealers" class="hidden space-y-3">
         <input id="dealerSearch" type="text" placeholder="Search shop name, owner, phone, area, GST..."
           class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm" />
         <div id="dealersList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </section>
 
-      <!-- TAB 4: FOLLOW-UPS & CHEQUES -->
+      <!-- TAB 5: FOLLOW-UPS & CHEQUES -->
       <section id="panelFollowups" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
           <h3 class="text-sm font-bold text-slate-900 mb-3">Upcoming Follow-ups (Orders / Payments)</h3>
@@ -166,19 +195,20 @@
   <script>
     const SUPABASE_URL = 'https://dnmiywszmdgfnhejlgbc.supabase.co';
     // PASTE YOUR LEGACY ANON KEY (eyJ...) INSIDE THE QUOTES BELOW
-    const SUPABASE_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRubWl5d3N6bWRnZm5oZWpsZ2JjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDc0NzcsImV4cCI6MjExMzA4MzQ3N30.NfB9_zhGqZ5feYNklBdi2eqEFN8CszeT6dsZg39Gcok';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRubWl5d3N6bWRnZm5oZWpsZ2JjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDc0NzcsImV4cCI6MjExMzA4MzQ3N30.NfB9_zhGqZ5feYNklBdi2eqEFN8CszeT6dsZg39Gcok';
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     let allVisits = [];
     let allDealers = [];
+    let allAttendance = [];
 
     const monthInput = document.getElementById('monthFilter');
     const now = new Date();
     monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
     function switchTab(tab) {
-      ['visits','team','dealers','followups'].forEach(t => {
+      ['visits','attendance','team','dealers','followups'].forEach(t => {
         document.getElementById('panel' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
         const btn = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
         btn.className = t === tab
@@ -187,10 +217,16 @@
       });
     }
 
-    function getFilteredByMonth() {
-      const m = monthInput.value; // YYYY-MM
+    function getVisitsByMonth() {
+      const m = monthInput.value;
       if (!m) return allVisits;
       return allVisits.filter(v => (v.check_in_time || '').startsWith(m));
+    }
+
+    function getAttendanceByMonth() {
+      const m = monthInput.value;
+      if (!m) return allAttendance;
+      return allAttendance.filter(a => (a.work_date || '').startsWith(m));
     }
 
     function fmtINR(num) {
@@ -203,19 +239,22 @@
     }
 
     function renderAll() {
-      const monthVisits = getFilteredByMonth();
+      const monthVisits = getVisitsByMonth();
+      const monthAttendance = getAttendanceByMonth();
       const totalOrders = monthVisits.reduce((s, v) => s + Number(v.order_amount || 0), 0);
       const totalPay = monthVisits.reduce((s, v) => s + Number(v.payment_amount || 0), 0);
+      const totalKm = monthAttendance.reduce((s, a) => s + Number(a.total_km || 0), 0);
 
       document.getElementById('kpiVisits').textContent = monthVisits.length;
       document.getElementById('kpiOrders').textContent = fmtINR(totalOrders);
       document.getElementById('kpiCollected').textContent = fmtINR(totalPay);
+      document.getElementById('kpiKm').textContent = `${totalKm.toFixed(1)} km`;
       document.getElementById('kpiDealers').textContent = allDealers.length;
 
       // Populate salesperson filter
       const repFilter = document.getElementById('repFilter');
       const prevRep = repFilter.value;
-      const reps = [...new Set(allVisits.map(v => v.salesperson_name).filter(Boolean))].sort();
+      const reps = [...new Set([...allVisits.map(v => v.salesperson_name), ...allAttendance.map(a => a.salesperson_name)].filter(Boolean))].sort();
       repFilter.innerHTML = `<option value="all">All Salespersons</option>` +
         reps.map(r => `<option value="${r}" ${r === prevRep ? 'selected' : ''}>${r}</option>`).join('');
 
@@ -267,32 +306,59 @@
         `).join('');
       }
 
-      // 2. Team Leaderboard
+      // 2. Attendance Table
+      document.getElementById('attendanceTableBody').innerHTML = monthAttendance.length === 0
+        ? `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">No attendance logs for this month.</td></tr>`
+        : monthAttendance.map(a => `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-600">${a.work_date || '-'}</td>
+              <td class="px-4 py-3 font-semibold text-slate-900">${a.salesperson_name}</td>
+              <td class="px-4 py-3 text-xs">
+                ${a.punch_in_time ? new Date(a.punch_in_time).toLocaleTimeString('en-IN') : '-'}
+                <div>${mapLink(a.punch_in_lat, a.punch_in_lng, 'Pin')}</div>
+              </td>
+              <td class="px-4 py-3 text-xs">
+                ${a.punch_out_time ? new Date(a.punch_out_time).toLocaleTimeString('en-IN') : '<span class="text-emerald-600 font-semibold">On Duty</span>'}
+                <div>${mapLink(a.punch_out_lat, a.punch_out_lng, 'Pin')}</div>
+              </td>
+              <td class="px-4 py-3 text-right">${a.start_km ?? '-'}</td>
+              <td class="px-4 py-3 text-right">${a.end_km ?? '-'}</td>
+              <td class="px-4 py-3 text-right font-bold text-purple-700">${a.total_km != null ? a.total_km + ' km' : '-'}</td>
+            </tr>
+          `).join('');
+
+      // 3. Team Leaderboard (with KM total)
       const statsByRep = {};
       monthVisits.forEach(v => {
         const name = v.salesperson_name || 'Unknown';
-        if (!statsByRep[name]) statsByRep[name] = { visits: 0, totalMin: 0, orders: 0, paid: 0, cheques: 0 };
+        if (!statsByRep[name]) statsByRep[name] = { visits: 0, totalMin: 0, km: 0, orders: 0, paid: 0, cheques: 0 };
         statsByRep[name].visits += 1;
         statsByRep[name].totalMin += Number(v.duration_minutes || 0);
         statsByRep[name].orders += Number(v.order_amount || 0);
         statsByRep[name].paid += Number(v.payment_amount || 0);
         if (v.payment_mode === 'Cheque') statsByRep[name].cheques += 1;
       });
+      monthAttendance.forEach(a => {
+        const name = a.salesperson_name || 'Unknown';
+        if (!statsByRep[name]) statsByRep[name] = { visits: 0, totalMin: 0, km: 0, orders: 0, paid: 0, cheques: 0 };
+        statsByRep[name].km += Number(a.total_km || 0);
+      });
       const teamRows = Object.entries(statsByRep).sort((a, b) => b[1].orders - a[1].orders);
       document.getElementById('teamTableBody').innerHTML = teamRows.length === 0
-        ? `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No data for this month.</td></tr>`
+        ? `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">No data for this month.</td></tr>`
         : teamRows.map(([name, s]) => `
             <tr class="hover:bg-slate-50">
               <td class="px-4 py-3 font-semibold text-slate-900">${name}</td>
               <td class="px-4 py-3 text-right">${s.visits}</td>
               <td class="px-4 py-3 text-right">${s.visits ? Math.round(s.totalMin / s.visits) : 0}m</td>
+              <td class="px-4 py-3 text-right font-semibold text-purple-700">${s.km.toFixed(1)} km</td>
               <td class="px-4 py-3 text-right font-bold text-green-700">${fmtINR(s.orders)}</td>
               <td class="px-4 py-3 text-right font-semibold text-blue-700">${fmtINR(s.paid)}</td>
               <td class="px-4 py-3 text-right">${s.cheques}</td>
             </tr>
           `).join('');
 
-      // 3. Master Dealer Database
+      // 4. Master Dealer Database
       const dq = document.getElementById('dealerSearch').value.trim().toLowerCase();
       const filteredDealers = allDealers.filter(d => !dq || [d.shop_name, d.owner_name, d.phone, d.area, d.city, d.gst_number]
         .some(f => (f || '').toLowerCase().includes(dq)));
@@ -311,7 +377,7 @@
             </div>
           `).join('');
 
-      // 4. Follow-ups & Cheques
+      // 5. Follow-ups & Cheques
       const followups = allVisits.filter(v => v.next_followup_date).sort((a, b) => a.next_followup_date.localeCompare(b.next_followup_date));
       document.getElementById('followupsList').innerHTML = followups.length === 0
         ? `<p class="text-xs text-slate-500">No scheduled follow-ups.</p>`
@@ -355,7 +421,7 @@
     }
 
     function exportVisitsCsv() {
-      const rows = getFilteredByMonth().map(v => [
+      const rows = getVisitsByMonth().map(v => [
         v.check_in_time, v.check_out_time || '', v.duration_minutes || '',
         v.salesperson_name, v.dealer_name, v.dealer_stock || '',
         v.order_amount || 0, v.order_details || '',
@@ -366,6 +432,19 @@
       ]);
       downloadCsv(`green-aura-sales-visits-${monthInput.value}.csv`,
         ['Check-In','Check-Out','Minutes','Salesperson','Dealer','Stock','Order Amount','Order Details','Payment Amount','Payment Mode','Cheque No','Bank','Cheque Date','Follow-up Date','Follow-up Type','Notes','Lat','Lng','Selfie URL'],
+        rows);
+    }
+
+    function exportAttendanceCsv() {
+      const rows = getAttendanceByMonth().map(a => [
+        a.work_date, a.salesperson_name, a.salesperson_email,
+        a.punch_in_time || '', a.punch_out_time || '',
+        a.start_km ?? '', a.end_km ?? '', a.total_km ?? '',
+        a.punch_in_lat || '', a.punch_in_lng || '',
+        a.punch_out_lat || '', a.punch_out_lng || ''
+      ]);
+      downloadCsv(`green-aura-sales-attendance-${monthInput.value}.csv`,
+        ['Date','Salesperson','Email','Punch In','Punch Out','Start KM','End KM','Total KM','In Lat','In Lng','Out Lat','Out Lng'],
         rows);
     }
 
@@ -383,17 +462,19 @@
     async function refreshAll() {
       const errEl = document.getElementById('errorBox');
       errEl.classList.add('hidden');
-      const [vRes, dRes] = await Promise.all([
+      const [vRes, dRes, aRes] = await Promise.all([
         supabaseClient.from('dealer_visits').select('*').order('check_in_time', { ascending: false }),
-        supabaseClient.from('dealers').select('*').order('shop_name')
+        supabaseClient.from('dealers').select('*').order('shop_name'),
+        supabaseClient.from('sales_attendance').select('*').order('work_date', { ascending: false }).order('punch_in_time', { ascending: false })
       ]);
-      if (vRes.error || dRes.error) {
-        errEl.textContent = (vRes.error || dRes.error).message;
+      if (vRes.error || dRes.error || aRes.error) {
+        errEl.textContent = (vRes.error || dRes.error || aRes.error).message;
         errEl.classList.remove('hidden');
         return;
       }
       allVisits = vRes.data || [];
       allDealers = dRes.data || [];
+      allAttendance = aRes.data || [];
       renderAll();
     }
 
