@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Green Aura — Sales Admin Dashboard</title>
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#15803d" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans text-slate-800 antialiased">
+
+  <!-- Login Screen -->
+  <div id="loginView" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-emerald-700 via-green-700 to-teal-800">
+    <div class="w-full max-w-sm bg-white p-7 rounded-2xl shadow-2xl">
+      <div class="flex flex-col items-center text-center mb-6">
+        <img src="./logo.png" alt="Green Aura" class="h-16 w-auto object-contain mb-3" />
+        <p class="text-xs text-slate-500 mt-1">Sales Tracking • Admin Dashboard</p>
+      </div>
+      <div id="loginError" class="hidden mb-4 p-3 rounded-xl bg-red-50 text-red-700 text-xs border border-red-200"></div>
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Admin Email</label>
+          <input id="emailInput" type="email" required placeholder="you@example.com"
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Password</label>
+          <input id="passwordInput" type="password" required placeholder="••••••••"
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
+        </div>
+        <button id="loginBtn" type="submit"
+          class="w-full py-3 bg-green-600 text-white text-sm font-semibold rounded-xl shadow-md hover:bg-green-700">
+          Sign In
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App View -->
+  <div id="appView" class="hidden pb-20 sm:pb-10">
+    <!-- Sticky Header -->
+    <header class="sticky top-0 z-30 bg-green-700 text-white shadow-md">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <div class="bg-white px-2.5 py-1 rounded-xl shadow-sm flex items-center">
+            <img src="./logo.png" alt="Green Aura" class="h-7 w-auto object-contain" />
+          </div>
+          <p class="text-xs font-semibold hidden sm:block">Sales Admin</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="refreshAll()" class="px-2.5 py-1.5 text-xs font-semibold bg-green-600 border border-white/20 text-white rounded-lg hover:bg-green-500">
+            Refresh
+          </button>
+          <a href="./admin.html" class="px-2.5 py-1.5 text-xs font-medium bg-white/10 text-white rounded-lg hover:bg-white/20 hidden sm:inline">
+            Service App
+          </a>
+          <button id="logoutBtn" class="px-2.5 py-1.5 text-xs font-medium bg-white/10 text-white rounded-lg hover:bg-white/20">
+            Exit
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 pt-4 space-y-4">
+      <div id="errorBox" class="hidden p-3 rounded-xl bg-red-50 text-red-800 border border-red-200 text-sm"></div>
+
+      <!-- Month Filter & Export -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-2xl shadow-sm border border-slate-200/80">
+        <div class="flex items-center gap-2">
+          <label class="text-xs font-semibold text-slate-500 uppercase">Month:</label>
+          <input id="monthFilter" type="month" class="px-2.5 py-1.5 text-sm border border-slate-200 rounded-xl bg-slate-50 font-medium" />
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="exportVisitsCsv()" class="px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-xl hover:bg-green-700">
+            ⬇ Visits CSV
+          </button>
+          <button onclick="exportDealersCsv()" class="px-3 py-1.5 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900">
+            ⬇ Dealers CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
+          <p class="text-[11px] font-semibold text-slate-500 uppercase">Total Visits</p>
+          <p id="kpiVisits" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
+          <p class="text-[11px] font-semibold text-green-600 uppercase">Monthly Orders</p>
+          <p id="kpiOrders" class="text-2xl font-bold text-green-700 mt-1">₹0</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
+          <p class="text-[11px] font-semibold text-blue-600 uppercase">Collections</p>
+          <p id="kpiCollected" class="text-2xl font-bold text-blue-700 mt-1">₹0</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
+          <p class="text-[11px] font-semibold text-amber-600 uppercase">Total Dealers</p>
+          <p id="kpiDealers" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+        </div>
+      </section>
+
+      <!-- Desktop Tabs -->
+      <div class="flex flex-wrap gap-2">
+        <button onclick="switchTab('visits')" id="tabBtnVisits" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-green-700 text-white">Visits & Selfies</button>
+        <button onclick="switchTab('team')" id="tabBtnTeam" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-white text-slate-700 border border-slate-200">Team Performance</button>
+        <button onclick="switchTab('dealers')" id="tabBtnDealers" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-white text-slate-700 border border-slate-200">Dealer Master DB</button>
+        <button onclick="switchTab('followups')" id="tabBtnFollowups" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-white text-slate-700 border border-slate-200">Follow-ups & Cheques</button>
+      </div>
+
+      <!-- TAB 1: VISITS LOG -->
+      <section id="panelVisits" class="space-y-3">
+        <div class="flex flex-wrap gap-2">
+          <input id="visitSearch" type="text" placeholder="Search salesperson, dealer, notes..."
+            class="flex-1 min-w-[200px] px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm" />
+          <select id="repFilter" class="px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm">
+            <option value="all">All Salespersons</option>
+          </select>
+        </div>
+        <div id="visitsList" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 2: TEAM PERFORMANCE LEADERBOARD -->
+      <section id="panelTeam" class="hidden">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3">Salesperson</th>
+                <th class="px-4 py-3 text-right">Visits</th>
+                <th class="px-4 py-3 text-right">Avg Time</th>
+                <th class="px-4 py-3 text-right">Orders (₹)</th>
+                <th class="px-4 py-3 text-right">Collected (₹)</th>
+                <th class="px-4 py-3 text-right">Cheques</th>
+              </tr>
+            </thead>
+            <tbody id="teamTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 3: MASTER DEALER DATABASE -->
+      <section id="panelDealers" class="hidden space-y-3">
+        <input id="dealerSearch" type="text" placeholder="Search shop name, owner, phone, area, GST..."
+          class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm" />
+        <div id="dealersList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </section>
+
+      <!-- TAB 4: FOLLOW-UPS & CHEQUES -->
+      <section id="panelFollowups" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Upcoming Follow-ups (Orders / Payments)</h3>
+          <div id="followupsList" class="space-y-2.5 text-sm"></div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
+          <h3 class="text-sm font-bold text-amber-800 mb-3">Cheques Collected</h3>
+          <div id="chequesList" class="space-y-2.5 text-sm"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://dnmiywszmdgfnhejlgbc.supabase.co';
+    // PASTE YOUR LEGACY ANON KEY (eyJ...) INSIDE THE QUOTES BELOW
+    const SUPABASE_KEY = 'PASTE_YOUR_ANON_KEY_HERE';
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let allVisits = [];
+    let allDealers = [];
+
+    const monthInput = document.getElementById('monthFilter');
+    const now = new Date();
+    monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+    function switchTab(tab) {
+      ['visits','team','dealers','followups'].forEach(t => {
+        document.getElementById('panel' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
+        btn.className = t === tab
+          ? 'px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-green-700 text-white'
+          : 'px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-white text-slate-700 border border-slate-200';
+      });
+    }
+
+    function getFilteredByMonth() {
+      const m = monthInput.value; // YYYY-MM
+      if (!m) return allVisits;
+      return allVisits.filter(v => (v.check_in_time || '').startsWith(m));
+    }
+
+    function fmtINR(num) {
+      return '₹' + Number(num || 0).toLocaleString('en-IN');
+    }
+
+    function mapLink(lat, lng, label) {
+      if (!lat || !lng) return '';
+      return `<a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" class="text-xs font-semibold text-blue-600 hover:underline">${label} ↗</a>`;
+    }
+
+    function renderAll() {
+      const monthVisits = getFilteredByMonth();
+      const totalOrders = monthVisits.reduce((s, v) => s + Number(v.order_amount || 0), 0);
+      const totalPay = monthVisits.reduce((s, v) => s + Number(v.payment_amount || 0), 0);
+
+      document.getElementById('kpiVisits').textContent = monthVisits.length;
+      document.getElementById('kpiOrders').textContent = fmtINR(totalOrders);
+      document.getElementById('kpiCollected').textContent = fmtINR(totalPay);
+      document.getElementById('kpiDealers').textContent = allDealers.length;
+
+      // Populate salesperson filter
+      const repFilter = document.getElementById('repFilter');
+      const prevRep = repFilter.value;
+      const reps = [...new Set(allVisits.map(v => v.salesperson_name).filter(Boolean))].sort();
+      repFilter.innerHTML = `<option value="all">All Salespersons</option>` +
+        reps.map(r => `<option value="${r}" ${r === prevRep ? 'selected' : ''}>${r}</option>`).join('');
+
+      // 1. Visits List
+      const vq = document.getElementById('visitSearch').value.trim().toLowerCase();
+      const rf = repFilter.value;
+      const filteredVisits = monthVisits.filter(v => {
+        const matchRep = rf === 'all' || v.salesperson_name === rf;
+        const matchQ = !vq || [v.salesperson_name, v.dealer_name, v.dealer_stock, v.order_details, v.visit_notes, v.payment_mode]
+          .some(f => (f || '').toLowerCase().includes(vq));
+        return matchRep && matchQ;
+      });
+
+      const visitsList = document.getElementById('visitsList');
+      if (filteredVisits.length === 0) {
+        visitsList.innerHTML = `<div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">No visits found for this month.</div>`;
+      } else {
+        visitsList.innerHTML = filteredVisits.map(v => `
+          <article class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-2 text-sm">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">${v.dealer_name}</h3>
+                <p class="text-xs text-slate-500 font-medium">By <strong>${v.salesperson_name}</strong> • In: ${new Date(v.check_in_time).toLocaleString('en-IN')}${v.check_out_time ? ' • Out: ' + new Date(v.check_out_time).toLocaleTimeString('en-IN') + ' (' + (v.duration_minutes || 0) + ' min)' : ''}</p>
+              </div>
+              <span class="px-2.5 py-0.5 text-[11px] font-bold rounded-full ${v.check_out_time ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                ${v.check_out_time ? 'Completed' : 'In Progress'}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap gap-3 text-xs">
+              ${v.selfie_url ? `<a href="${v.selfie_url}" target="_blank" class="px-2.5 py-1 bg-blue-50 text-blue-700 font-semibold rounded-lg hover:bg-blue-100">🤳 View Selfie ↗</a>` : ''}
+              ${mapLink(v.check_in_lat, v.check_in_lng, '📍 Check-In Pin')}
+              ${mapLink(v.check_out_lat, v.check_out_lng, '🏁 Check-Out Pin')}
+              ${v.cheque_photo_url ? `<a href="${v.cheque_photo_url}" target="_blank" class="px-2.5 py-1 bg-amber-50 text-amber-800 font-semibold rounded-lg hover:bg-amber-100">🧾 Cheque Photo ↗</a>` : ''}
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 text-xs">
+              <div><span class="text-slate-400">Order:</span> <strong class="text-green-700">${fmtINR(v.order_amount)}</strong></div>
+              <div><span class="text-slate-400">Collected:</span> <strong class="text-blue-700">${fmtINR(v.payment_amount)}</strong></div>
+              <div><span class="text-slate-400">Mode:</span> <strong>${v.payment_mode || 'None'}</strong></div>
+              <div><span class="text-slate-400">Follow-up:</span> <strong>${v.next_followup_date || '-'}</strong></div>
+            </div>
+
+            ${v.dealer_stock ? `<p class="text-xs bg-slate-50 p-2 rounded-lg"><strong>Stock:</strong> ${v.dealer_stock}</p>` : ''}
+            ${v.order_details ? `<p class="text-xs"><strong>Order Details:</strong> ${v.order_details}</p>` : ''}
+            ${v.payment_mode === 'Cheque' ? `<p class="text-xs text-amber-800 bg-amber-50 p-2 rounded-lg"><strong>Cheque:</strong> #${v.cheque_number || '-'} • ${v.cheque_bank || '-'} • Date: ${v.cheque_date || '-'}</p>` : ''}
+            ${v.visit_notes ? `<p class="text-xs text-slate-600"><strong>Notes:</strong> ${v.visit_notes}</p>` : ''}
+          </article>
+        `).join('');
+      }
+
+      // 2. Team Leaderboard
+      const statsByRep = {};
+      monthVisits.forEach(v => {
+        const name = v.salesperson_name || 'Unknown';
+        if (!statsByRep[name]) statsByRep[name] = { visits: 0, totalMin: 0, orders: 0, paid: 0, cheques: 0 };
+        statsByRep[name].visits += 1;
+        statsByRep[name].totalMin += Number(v.duration_minutes || 0);
+        statsByRep[name].orders += Number(v.order_amount || 0);
+        statsByRep[name].paid += Number(v.payment_amount || 0);
+        if (v.payment_mode === 'Cheque') statsByRep[name].cheques += 1;
+      });
+      const teamRows = Object.entries(statsByRep).sort((a, b) => b[1].orders - a[1].orders);
+      document.getElementById('teamTableBody').innerHTML = teamRows.length === 0
+        ? `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No data for this month.</td></tr>`
+        : teamRows.map(([name, s]) => `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 font-semibold text-slate-900">${name}</td>
+              <td class="px-4 py-3 text-right">${s.visits}</td>
+              <td class="px-4 py-3 text-right">${s.visits ? Math.round(s.totalMin / s.visits) : 0}m</td>
+              <td class="px-4 py-3 text-right font-bold text-green-700">${fmtINR(s.orders)}</td>
+              <td class="px-4 py-3 text-right font-semibold text-blue-700">${fmtINR(s.paid)}</td>
+              <td class="px-4 py-3 text-right">${s.cheques}</td>
+            </tr>
+          `).join('');
+
+      // 3. Master Dealer Database
+      const dq = document.getElementById('dealerSearch').value.trim().toLowerCase();
+      const filteredDealers = allDealers.filter(d => !dq || [d.shop_name, d.owner_name, d.phone, d.area, d.city, d.gst_number]
+        .some(f => (f || '').toLowerCase().includes(dq)));
+      document.getElementById('dealersList').innerHTML = filteredDealers.length === 0
+        ? `<div class="col-span-2 bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">No dealers recorded yet.</div>`
+        : filteredDealers.map(d => `
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-1 text-sm">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-bold text-slate-900">${d.shop_name}</h3>
+                ${mapLink(d.lat, d.lng, 'Map')}
+              </div>
+              <p class="text-xs text-slate-600">${d.owner_name || 'Owner N/A'} • <a href="tel:${d.phone}" class="text-green-700 font-semibold">${d.phone || '-'}</a></p>
+              <p class="text-xs text-slate-500">${[d.address, d.area, d.city, d.pincode].filter(Boolean).join(', ')}</p>
+              ${d.gst_number ? `<p class="text-[11px] text-slate-500"><strong>GST:</strong> ${d.gst_number}</p>` : ''}
+              <p class="text-[11px] text-slate-400">Added by ${d.created_by || '-'}${d.last_visited_at ? ' • Last visit: ' + new Date(d.last_visited_at).toLocaleDateString('en-IN') : ''}</p>
+            </div>
+          `).join('');
+
+      // 4. Follow-ups & Cheques
+      const followups = allVisits.filter(v => v.next_followup_date).sort((a, b) => a.next_followup_date.localeCompare(b.next_followup_date));
+      document.getElementById('followupsList').innerHTML = followups.length === 0
+        ? `<p class="text-xs text-slate-500">No scheduled follow-ups.</p>`
+        : followups.map(v => `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+              <div>
+                <p class="font-semibold text-slate-900">${v.dealer_name}</p>
+                <p class="text-xs text-slate-500">${v.salesperson_name} • ${v.followup_type || 'Follow-up'}</p>
+              </div>
+              <span class="px-2 py-1 text-xs font-bold rounded-lg bg-blue-100 text-blue-800">${v.next_followup_date}</span>
+            </div>
+          `).join('');
+
+      const cheques = allVisits.filter(v => v.payment_mode === 'Cheque');
+      document.getElementById('chequesList').innerHTML = cheques.length === 0
+        ? `<p class="text-xs text-slate-500">No cheques logged yet.</p>`
+        : cheques.map(v => `
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2">
+              <div>
+                <p class="font-semibold text-slate-900">${v.dealer_name} — ${fmtINR(v.payment_amount)}</p>
+                <p class="text-xs text-amber-900">#${v.cheque_number || '-'} • ${v.cheque_bank || '-'} • ${v.cheque_date || '-'}</p>
+              </div>
+              ${v.cheque_photo_url ? `<a href="${v.cheque_photo_url}" target="_blank" class="text-xs font-semibold text-blue-700 underline">Photo</a>` : ''}
+            </div>
+          `).join('');
+    }
+
+    function escapeCsv(val) {
+      const str = String(val ?? '');
+      return /[",\n]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
+    }
+
+    function downloadCsv(filename, headers, rows) {
+      const csv = [headers, ...rows].map(r => r.map(escapeCsv).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a); URL.revokeObjectURL(url);
+    }
+
+    function exportVisitsCsv() {
+      const rows = getFilteredByMonth().map(v => [
+        v.check_in_time, v.check_out_time || '', v.duration_minutes || '',
+        v.salesperson_name, v.dealer_name, v.dealer_stock || '',
+        v.order_amount || 0, v.order_details || '',
+        v.payment_amount || 0, v.payment_mode || '',
+        v.cheque_number || '', v.cheque_bank || '', v.cheque_date || '',
+        v.next_followup_date || '', v.followup_type || '', v.visit_notes || '',
+        v.check_in_lat || '', v.check_in_lng || '', v.selfie_url || ''
+      ]);
+      downloadCsv(`green-aura-sales-visits-${monthInput.value}.csv`,
+        ['Check-In','Check-Out','Minutes','Salesperson','Dealer','Stock','Order Amount','Order Details','Payment Amount','Payment Mode','Cheque No','Bank','Cheque Date','Follow-up Date','Follow-up Type','Notes','Lat','Lng','Selfie URL'],
+        rows);
+    }
+
+    function exportDealersCsv() {
+      const rows = allDealers.map(d => [
+        d.shop_name, d.owner_name || '', d.phone || '', d.gst_number || '',
+        d.address || '', d.area || '', d.city || '', d.pincode || '',
+        d.lat || '', d.lng || '', d.created_by || '', d.last_visited_at || ''
+      ]);
+      downloadCsv(`green-aura-master-dealers-${new Date().toISOString().slice(0,10)}.csv`,
+        ['Shop Name','Owner','Phone','GST','Address','Area','City','Pincode','Lat','Lng','Added By','Last Visited'],
+        rows);
+    }
+
+    async function refreshAll() {
+      const errEl = document.getElementById('errorBox');
+      errEl.classList.add('hidden');
+      const [vRes, dRes] = await Promise.all([
+        supabaseClient.from('dealer_visits').select('*').order('check_in_time', { ascending: false }),
+        supabaseClient.from('dealers').select('*').order('shop_name')
+      ]);
+      if (vRes.error || dRes.error) {
+        errEl.textContent = (vRes.error || dRes.error).message;
+        errEl.classList.remove('hidden');
+        return;
+      }
+      allVisits = vRes.data || [];
+      allDealers = dRes.data || [];
+      renderAll();
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('loginError');
+      errEl.classList.add('hidden');
+      const { error } = await supabaseClient.auth.signInWithPassword({
+        email: document.getElementById('emailInput').value.trim(),
+        password: document.getElementById('passwordInput').value
+      });
+      if (error) { errEl.textContent = error.message; errEl.classList.remove('hidden'); return; }
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appView').classList.remove('hidden');
+      refreshAll();
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await supabaseClient.auth.signOut();
+      document.getElementById('appView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+    });
+
+    monthInput.addEventListener('change', renderAll);
+    document.getElementById('visitSearch').addEventListener('input', renderAll);
+    document.getElementById('repFilter').addEventListener('change', renderAll);
+    document.getElementById('dealerSearch').addEventListener('input', renderAll);
+
+    (async () => {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session) {
+        document.getElementById('loginView').classList.add('hidden');
+        document.getElementById('appView').classList.remove('hidden');
+        refreshAll();
+      }
+    })();
+  </script>
+</body>
+</html>
