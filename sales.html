@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Green Aura — Field Sales App</title>
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#15803d" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans text-slate-800 antialiased">
+
+  <!-- Login Screen -->
+  <div id="loginView" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-emerald-700 via-green-700 to-teal-800">
+    <div class="w-full max-w-sm bg-white p-7 rounded-2xl shadow-2xl">
+      <div class="flex flex-col items-center text-center mb-6">
+        <img src="./logo.png" alt="Green Aura" class="h-16 w-auto object-contain mb-3" />
+        <p class="text-xs text-slate-500 mt-1">Field Sales • Representative Login</p>
+      </div>
+      <div id="loginError" class="hidden mb-4 p-3 rounded-xl bg-red-50 text-red-700 text-xs border border-red-200"></div>
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Email</label>
+          <input id="emailInput" type="email" required placeholder="sales@greenaura.in"
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Password</label>
+          <input id="passwordInput" type="password" required placeholder="••••••••"
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
+        </div>
+        <button id="loginBtn" type="submit"
+          class="w-full py-3 bg-green-600 text-white text-sm font-semibold rounded-xl shadow-md hover:bg-green-700">
+          Sign In
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App View -->
+  <div id="appView" class="hidden pb-24">
+    <!-- Sticky Header -->
+    <header class="sticky top-0 z-30 bg-green-700 text-white shadow-md">
+      <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="bg-white px-2.5 py-1 rounded-xl shadow-sm flex items-center">
+            <img src="./logo.png" alt="Green Aura" class="h-7 w-auto object-contain" />
+          </div>
+          <div class="leading-tight">
+            <p class="text-xs font-semibold">Field Sales</p>
+            <p id="userNameBadge" class="text-[10px] text-green-100 truncate max-w-[120px]"></p>
+          </div>
+        </div>
+        <button id="logoutBtn" class="px-2.5 py-1.5 text-xs font-medium bg-white/10 text-white rounded-lg hover:bg-white/20">
+          Exit
+        </button>
+      </div>
+    </header>
+
+    <main class="max-w-lg mx-auto px-4 pt-4 space-y-4">
+      <!-- Alerts -->
+      <div id="errorBox" class="hidden p-3 rounded-xl bg-red-50 text-red-800 border border-red-200 text-xs"></div>
+      <div id="successBox" class="hidden p-3 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs"></div>
+
+      <!-- TAB 1: VISIT (Check-In / Active Visit / Check-Out) -->
+      <section id="tabVisit" class="space-y-4">
+        <!-- Monthly Quick Stats -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200/80 text-center">
+            <p class="text-[10px] font-semibold uppercase text-slate-400">Visits (Mo)</p>
+            <p id="statVisits" class="text-lg font-bold text-slate-900 mt-0.5">0</p>
+          </div>
+          <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200/80 text-center">
+            <p class="text-[10px] font-semibold uppercase text-green-600">Orders (Mo)</p>
+            <p id="statOrders" class="text-base font-bold text-green-700 mt-0.5">₹0</p>
+          </div>
+          <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200/80 text-center">
+            <p class="text-[10px] font-semibold uppercase text-blue-600">Collected</p>
+            <p id="statCollected" class="text-base font-bold text-blue-700 mt-0.5">₹0</p>
+          </div>
+        </div>
+
+        <!-- Check-In Card (shown when NO active visit) -->
+        <div id="checkInCard" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+          <h2 class="text-base font-bold text-slate-900">Start Dealer Visit</h2>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Your Name</label>
+            <input id="repNameInput" type="text" placeholder="e.g., Rahul Sharma"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-600" />
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="toggleDealerMode('existing')" id="modeExistingBtn"
+              class="flex-1 py-2 text-xs font-semibold rounded-xl bg-green-600 text-white">Existing Dealer</button>
+            <button type="button" onclick="toggleDealerMode('new')" id="modeNewBtn"
+              class="flex-1 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700">+ New Dealer</button>
+          </div>
+
+          <!-- Existing Dealer Selector -->
+          <div id="existingDealerBox">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Select Dealer</label>
+            <select id="dealerSelect" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
+              <option value="">Loading dealers...</option>
+            </select>
+          </div>
+
+          <!-- New Dealer Form (auto-builds Master Dealer Database) -->
+          <div id="newDealerBox" class="hidden space-y-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <input id="ndShopName" type="text" placeholder="Shop / Firm Name *" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="ndOwner" type="text" placeholder="Owner Name" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white" />
+              <input id="ndPhone" type="tel" placeholder="Mobile Number" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="ndArea" type="text" placeholder="Area / Market" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white" />
+              <input id="ndCity" type="text" value="Jaipur" placeholder="City" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="ndPincode" type="text" placeholder="Pincode" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white" />
+              <input id="ndGst" type="text" placeholder="GST (optional)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white" />
+            </div>
+            <input id="ndAddress" type="text" placeholder="Full Shop Address" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Live Selfie at Dealer Shop *</label>
+            <input id="selfieInput" type="file" accept="image/*" capture="user"
+              class="w-full text-xs text-slate-600 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-green-50 file:text-green-800 hover:file:bg-green-100" />
+            <p class="text-[11px] text-slate-400 mt-1">Opens front camera. GPS location is captured automatically.</p>
+          </div>
+
+          <button id="checkInBtn" onclick="handleCheckIn()"
+            class="w-full py-3 bg-green-600 text-white text-sm font-bold rounded-xl shadow-md hover:bg-green-700 disabled:opacity-50">
+            📍 Check In with Selfie & GPS
+          </button>
+        </div>
+
+        <!-- Active Visit Card (shown AFTER Check-In) -->
+        <div id="activeVisitCard" class="hidden bg-white p-4 rounded-2xl shadow-sm border-2 border-green-500 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="inline-block px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-green-100 text-green-800 mb-1">Visit In Progress</span>
+              <h2 id="avDealerName" class="text-lg font-bold text-slate-900"></h2>
+              <p id="avCheckInTime" class="text-xs text-slate-500"></p>
+            </div>
+            <a id="avSelfieLink" href="#" target="_blank" class="hidden text-xs font-semibold text-blue-600 underline">Selfie ↗</a>
+          </div>
+
+          <div class="space-y-2.5 pt-2 border-t border-slate-100">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Stock at Dealer</label>
+              <textarea id="avStock" rows="2" placeholder="e.g., RO: 4 pcs, Chimney: 2 pcs, Cooktop: 3 pcs, Heaters: 5 pcs"
+                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Order Amount (₹)</label>
+                <input id="avOrderAmt" type="number" step="0.01" placeholder="0" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Payment Mode</label>
+                <select id="avPayMode" onchange="toggleChequeFields()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
+                  <option value="None">No Payment</option>
+                  <option value="Cash">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="NEFT/RTGS">NEFT / RTGS</option>
+                  <option value="Cheque">Cheque</option>
+                </select>
+              </div>
+            </div>
+
+            <input id="avOrderDetails" type="text" placeholder="Order details / models booked"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Payment Collected (₹)</label>
+              <input id="avPayAmt" type="number" step="0.01" placeholder="0" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+            </div>
+
+            <!-- Cheque Details -->
+            <div id="chequeBox" class="hidden space-y-2 bg-amber-50 p-3 rounded-xl border border-amber-200">
+              <p class="text-xs font-bold text-amber-800">Cheque Details</p>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="avChqNum" type="text" placeholder="Cheque No." class="w-full px-2.5 py-2 text-sm border border-amber-300 rounded-lg bg-white" />
+                <input id="avChqDate" type="date" class="w-full px-2.5 py-2 text-sm border border-amber-300 rounded-lg bg-white" />
+              </div>
+              <input id="avChqBank" type="text" placeholder="Bank Name" class="w-full px-2.5 py-2 text-sm border border-amber-300 rounded-lg bg-white" />
+              <div>
+                <label class="block text-[11px] font-semibold text-amber-900 mb-1">Cheque Photo (optional)</label>
+                <input id="avChqPhoto" type="file" accept="image/*" capture="environment" class="w-full text-xs text-slate-600" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Next Follow-up Date</label>
+                <input id="avFollowupDate" type="date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Follow-up For</label>
+                <select id="avFollowupType" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
+                  <option value="Order">Order</option>
+                  <option value="Payment">Payment</option>
+                  <option value="Both">Both</option>
+                </select>
+              </div>
+            </div>
+
+            <textarea id="avNotes" rows="2" placeholder="Visit remarks / competitor notes / feedback"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"></textarea>
+
+            <button id="checkOutBtn" onclick="handleCheckOut()"
+              class="w-full py-3 bg-slate-900 text-white text-sm font-bold rounded-xl shadow-md hover:bg-slate-800 disabled:opacity-50">
+              🏁 Submit Report & Check Out (GPS)
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MY HISTORY -->
+      <section id="tabHistory" class="hidden space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-900">My Recent Visits</h2>
+          <button onclick="loadMyVisits()" class="text-xs font-semibold text-green-700 hover:underline">Refresh</button>
+        </div>
+        <div id="myVisitsList" class="space-y-3"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+      <div class="max-w-lg mx-auto grid grid-cols-2 text-xs font-semibold">
+        <button onclick="switchTab('visit')" id="navVisit" class="py-3 flex flex-col items-center gap-0.5 text-green-700">
+          <span class="text-base leading-none">📍</span>
+          <span>Dealer Visit</span>
+        </button>
+        <button onclick="switchTab('history')" id="navHistory" class="py-3 flex flex-col items-center gap-0.5 text-slate-500">
+          <span class="text-base leading-none">📊</span>
+          <span>My History</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://dnmiywszmdgfnhejlgbc.supabase.co';
+    // PASTE YOUR LEGACY ANON KEY (eyJ...) INSIDE THE QUOTES BELOW
+    const SUPABASE_KEY = 'PASTE_YOUR_ANON_KEY_HERE';
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentUser = null;
+    let dealerMode = 'existing';
+    let allDealers = [];
+    let activeVisit = null;
+
+    const loginView = document.getElementById('loginView');
+    const appView = document.getElementById('appView');
+    const errorBox = document.getElementById('errorBox');
+    const successBox = document.getElementById('successBox');
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.classList.remove('hidden');
+      successBox.classList.add('hidden');
+    }
+    function showSuccess(msg) {
+      successBox.textContent = msg;
+      successBox.classList.remove('hidden');
+      errorBox.classList.add('hidden');
+    }
+    function clearAlerts() {
+      errorBox.classList.add('hidden');
+      successBox.classList.add('hidden');
+    }
+
+    function switchTab(tab) {
+      document.getElementById('tabVisit').classList.toggle('hidden', tab !== 'visit');
+      document.getElementById('tabHistory').classList.toggle('hidden', tab !== 'history');
+      document.getElementById('navVisit').className = `py-3 flex flex-col items-center gap-0.5 ${tab === 'visit' ? 'text-green-700' : 'text-slate-500'}`;
+      document.getElementById('navHistory').className = `py-3 flex flex-col items-center gap-0.5 ${tab === 'history' ? 'text-green-700' : 'text-slate-500'}`;
+      if (tab === 'history') loadMyVisits();
+    }
+
+    function toggleDealerMode(mode) {
+      dealerMode = mode;
+      document.getElementById('existingDealerBox').classList.toggle('hidden', mode !== 'existing');
+      document.getElementById('newDealerBox').classList.toggle('hidden', mode !== 'new');
+      document.getElementById('modeExistingBtn').className = `flex-1 py-2 text-xs font-semibold rounded-xl ${mode === 'existing' ? 'bg-green-600 text-white' : 'bg-slate-100 text-slate-700'}`;
+      document.getElementById('modeNewBtn').className = `flex-1 py-2 text-xs font-semibold rounded-xl ${mode === 'new' ? 'bg-green-600 text-white' : 'bg-slate-100 text-slate-700'}`;
+    }
+
+    function toggleChequeFields() {
+      const mode = document.getElementById('avPayMode').value;
+      document.getElementById('chequeBox').classList.toggle('hidden', mode !== 'Cheque');
+    }
+
+    function getGPS() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) return resolve({ lat: null, lng: null });
+        navigator.geolocation.getCurrentPosition(
+          pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          () => resolve({ lat: null, lng: null }),
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      });
+    }
+
+    async function uploadPhoto(file, folder) {
+      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+      const path = `${folder}/${Date.now()}.${ext}`;
+      const { error } = await supabaseClient.storage.from('sales-photos').upload(path, file, { upsert: true });
+      if (error) throw error;
+      const { data } = supabaseClient.storage.from('sales-photos').getPublicUrl(path);
+      return data.publicUrl;
+    }
+
+    async function loadDealers() {
+      const { data } = await supabaseClient.from('dealers').select('*').order('shop_name');
+      allDealers = data || [];
+      const sel = document.getElementById('dealerSelect');
+      if (allDealers.length === 0) {
+        sel.innerHTML = `<option value="">No dealers yet — tap "+ New Dealer"</option>`;
+        toggleDealerMode('new');
+      } else {
+        sel.innerHTML = `<option value="">-- Choose Dealer --</option>` +
+          allDealers.map(d => `<option value="${d.id}">${d.shop_name}${d.area ? ' (' + d.area + ')' : ''}</option>`).join('');
+      }
+    }
+
+    async function loadMyVisits() {
+      const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+      const { data, error } = await supabaseClient
+        .from('dealer_visits')
+        .select('*')
+        .eq('salesperson_email', currentUser.email)
+        .order('check_in_time', { ascending: false })
+        .limit(50);
+
+      if (error) return showError(error.message);
+
+      const list = data || [];
+      const monthly = list.filter(v => v.check_in_time >= startOfMonth);
+      document.getElementById('statVisits').textContent = monthly.length;
+      const totalOrders = monthly.reduce((s, v) => s + Number(v.order_amount || 0), 0);
+      const totalPay = monthly.reduce((s, v) => s + Number(v.payment_amount || 0), 0);
+      document.getElementById('statOrders').textContent = '₹' + totalOrders.toLocaleString('en-IN');
+      document.getElementById('statCollected').textContent = '₹' + totalPay.toLocaleString('en-IN');
+
+      // Check if an open visit exists
+      const open = list.find(v => !v.check_out_time);
+      if (open) showActiveVisit(open);
+      else showCheckInCard();
+
+      const container = document.getElementById('myVisitsList');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">No visits logged yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(v => `
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-1.5 text-sm">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-slate-900">${v.dealer_name}</h3>
+              <p class="text-[11px] text-slate-500">${new Date(v.check_in_time).toLocaleString('en-IN')}${v.duration_minutes ? ' • ' + v.duration_minutes + ' min' : ''}</p>
+            </div>
+            <span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${v.check_out_time ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+              ${v.check_out_time ? 'Completed' : 'In Progress'}
+            </span>
+          </div>
+          <div class="flex flex-wrap gap-3 text-xs pt-1">
+            <span><strong>Order:</strong> ₹${Number(v.order_amount || 0).toLocaleString('en-IN')}</span>
+            <span><strong>Paid:</strong> ₹${Number(v.payment_amount || 0).toLocaleString('en-IN')}${v.payment_mode && v.payment_mode !== 'None' ? ' (' + v.payment_mode + ')' : ''}</span>
+          </div>
+          ${v.next_followup_date ? `<p class="text-xs text-blue-700"><strong>Follow-up:</strong> ${v.next_followup_date} (${v.followup_type || ''})</p>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function showActiveVisit(v) {
+      activeVisit = v;
+      document.getElementById('checkInCard').classList.add('hidden');
+      document.getElementById('activeVisitCard').classList.remove('hidden');
+      document.getElementById('avDealerName').textContent = v.dealer_name;
+      document.getElementById('avCheckInTime').textContent = 'Checked in at ' + new Date(v.check_in_time).toLocaleTimeString('en-IN');
+      const sl = document.getElementById('avSelfieLink');
+      if (v.selfie_url) { sl.href = v.selfie_url; sl.classList.remove('hidden'); }
+      else sl.classList.add('hidden');
+    }
+
+    function showCheckInCard() {
+      activeVisit = null;
+      document.getElementById('activeVisitCard').classList.add('hidden');
+      document.getElementById('checkInCard').classList.remove('hidden');
+    }
+
+    async function handleCheckIn() {
+      clearAlerts();
+      const btn = document.getElementById('checkInBtn');
+      const repName = document.getElementById('repNameInput').value.trim();
+      const selfieFile = document.getElementById('selfieInput').files[0];
+
+      if (!repName) return showError('Please enter your name.');
+      if (!selfieFile) return showError('Please take a live selfie at the dealer shop.');
+
+      localStorage.setItem('ga_rep_name', repName);
+      btn.disabled = true;
+      btn.textContent = 'Getting GPS & uploading selfie...';
+
+      try {
+        const gps = await getGPS();
+        let dealerId = null;
+        let dealerName = '';
+
+        if (dealerMode === 'existing') {
+          dealerId = document.getElementById('dealerSelect').value;
+          const found = allDealers.find(d => d.id === dealerId);
+          if (!found) {
+            btn.disabled = false; btn.textContent = '📍 Check In with Selfie & GPS';
+            return showError('Please select a dealer or tap "+ New Dealer".');
+          }
+          dealerName = found.shop_name;
+          await supabaseClient.from('dealers').update({ last_visited_at: new Date().toISOString() }).eq('id', dealerId);
+        } else {
+          const shopName = document.getElementById('ndShopName').value.trim();
+          if (!shopName) {
+            btn.disabled = false; btn.textContent = '📍 Check In with Selfie & GPS';
+            return showError('Shop / Firm Name is required.');
+          }
+          const { data: newDealer, error: dErr } = await supabaseClient.from('dealers').insert([{
+            shop_name: shopName,
+            owner_name: document.getElementById('ndOwner').value.trim() || null,
+            phone: document.getElementById('ndPhone').value.trim() || null,
+            area: document.getElementById('ndArea').value.trim() || null,
+            city: document.getElementById('ndCity').value.trim() || 'Jaipur',
+            pincode: document.getElementById('ndPincode').value.trim() || null,
+            gst_number: document.getElementById('ndGst').value.trim() || null,
+            address: document.getElementById('ndAddress').value.trim() || null,
+            lat: gps.lat,
+            lng: gps.lng,
+            created_by: repName,
+            last_visited_at: new Date().toISOString()
+          }]).select().single();
+          if (dErr) throw dErr;
+          dealerId = newDealer.id;
+          dealerName = newDealer.shop_name;
+        }
+
+        const selfieUrl = await uploadPhoto(selfieFile, 'selfies');
+
+        const { data: visit, error: vErr } = await supabaseClient.from('dealer_visits').insert([{
+          salesperson_email: currentUser.email,
+          salesperson_name: repName,
+          dealer_id: dealerId,
+          dealer_name: dealerName,
+          check_in_time: new Date().toISOString(),
+          check_in_lat: gps.lat,
+          check_in_lng: gps.lng,
+          selfie_url: selfieUrl
+        }]).select().single();
+
+        if (vErr) throw vErr;
+
+        document.getElementById('selfieInput').value = '';
+        showSuccess(`Checked in at ${dealerName}!`);
+        await loadDealers();
+        showActiveVisit(visit);
+      } catch (err) {
+        showError('Check-in failed: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📍 Check In with Selfie & GPS';
+      }
+    }
+
+    async function handleCheckOut() {
+      if (!activeVisit) return;
+      clearAlerts();
+      const btn = document.getElementById('checkOutBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving visit & checking out...';
+
+      try {
+        const gps = await getGPS();
+        const outTime = new Date();
+        const inTime = new Date(activeVisit.check_in_time);
+        const durationMinutes = Math.max(1, Math.round((outTime - inTime) / 60000));
+
+        let chqPhotoUrl = null;
+        const chqFile = document.getElementById('avChqPhoto').files[0];
+        if (chqFile) chqPhotoUrl = await uploadPhoto(chqFile, 'cheques');
+
+        const updates = {
+          check_out_time: outTime.toISOString(),
+          check_out_lat: gps.lat,
+          check_out_lng: gps.lng,
+          duration_minutes: durationMinutes,
+          dealer_stock: document.getElementById('avStock').value.trim() || null,
+          order_amount: Number(document.getElementById('avOrderAmt').value || 0),
+          order_details: document.getElementById('avOrderDetails').value.trim() || null,
+          payment_amount: Number(document.getElementById('avPayAmt').value || 0),
+          payment_mode: document.getElementById('avPayMode').value,
+          cheque_number: document.getElementById('avChqNum').value.trim() || null,
+          cheque_bank: document.getElementById('avChqBank').value.trim() || null,
+          cheque_date: document.getElementById('avChqDate').value || null,
+          cheque_photo_url: chqPhotoUrl,
+          next_followup_date: document.getElementById('avFollowupDate').value || null,
+          followup_type: document.getElementById('avFollowupType').value,
+          visit_notes: document.getElementById('avNotes').value.trim() || null
+        };
+
+        const { error } = await supabaseClient.from('dealer_visits').update(updates).eq('id', activeVisit.id);
+        if (error) throw error;
+
+        showSuccess(`Visit completed (${durationMinutes} min). Report saved!`);
+        ['avStock','avOrderAmt','avOrderDetails','avPayAmt','avChqNum','avChqBank','avChqDate','avChqPhoto','avFollowupDate','avNotes'].forEach(id => {
+          document.getElementById(id).value = '';
+        });
+        document.getElementById('avPayMode').value = 'None';
+        toggleChequeFields();
+        showCheckInCard();
+        await loadMyVisits();
+      } catch (err) {
+        showError('Check-out failed: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🏁 Submit Report & Check Out (GPS)';
+      }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('loginError');
+      errEl.classList.add('hidden');
+      const email = document.getElementById('emailInput').value.trim();
+      const password = document.getElementById('passwordInput').value;
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        errEl.textContent = error.message;
+        errEl.classList.remove('hidden');
+        return;
+      }
+      initApp(data.user);
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await supabaseClient.auth.signOut();
+      appView.classList.add('hidden');
+      loginView.classList.remove('hidden');
+    });
+
+    async function initApp(user) {
+      currentUser = user;
+      loginView.classList.add('hidden');
+      appView.classList.remove('hidden');
+      document.getElementById('userNameBadge').textContent = user.email;
+      const savedName = localStorage.getItem('ga_rep_name');
+      if (savedName) document.getElementById('repNameInput').value = savedName;
+      await loadDealers();
+      await loadMyVisits();
+    }
+
+    (async () => {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session) initApp(session.user);
+    })();
+  </script>
+</body>
+</html>
