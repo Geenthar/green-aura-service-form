@@ -125,11 +125,33 @@
             <input id="ndAddress" type="text" placeholder="Full Shop Address" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white" />
           </div>
 
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Live Selfie at Dealer Shop *</label>
-            <input id="selfieInput" type="file" accept="image/*" capture="user"
-              class="w-full text-xs text-slate-600 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-green-50 file:text-green-800 hover:file:bg-green-100" />
-            <p class="text-[11px] text-slate-400 mt-1">Opens front camera. GPS location is captured automatically.</p>
+          <!-- Live Camera Selfie Widget (no gallery/file upload allowed) -->
+          <div class="space-y-2">
+            <label class="block text-xs font-semibold text-slate-600">Live Selfie at Dealer Shop *</label>
+
+            <!-- Live Video Preview -->
+            <video id="cameraPreview" autoplay playsinline muted
+              class="hidden w-full rounded-xl bg-black aspect-[4/3] object-cover border border-slate-300"></video>
+
+            <!-- Captured Selfie Preview -->
+            <img id="selfiePreview" alt="Captured selfie"
+              class="hidden w-full rounded-xl aspect-[4/3] object-cover border-2 border-green-500" />
+
+            <div class="flex gap-2">
+              <button type="button" id="startCameraBtn" onclick="startSelfieCamera()"
+                class="flex-1 py-2.5 text-xs font-semibold rounded-xl bg-green-50 text-green-800 border border-green-200 hover:bg-green-100">
+                📷 Open Live Camera
+              </button>
+              <button type="button" id="captureSelfieBtn" onclick="captureLiveSelfie()"
+                class="hidden flex-1 py-2.5 text-xs font-bold rounded-xl bg-green-600 text-white hover:bg-green-700">
+                📸 Capture Selfie
+              </button>
+              <button type="button" id="retakeSelfieBtn" onclick="startSelfieCamera()"
+                class="hidden flex-1 py-2.5 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">
+                🔄 Retake
+              </button>
+            </div>
+            <p id="cameraStatus" class="text-[11px] text-slate-400">Live camera only — gallery/file uploads are disabled.</p>
           </div>
 
           <button id="checkInBtn" onclick="handleCheckIn()"
@@ -257,6 +279,8 @@
     let dealerMode = 'existing';
     let allDealers = [];
     let activeVisit = null;
+    let cameraStream = null;
+    let liveSelfieBlob = null;
 
     const loginView = document.getElementById('loginView');
     const appView = document.getElementById('appView');
@@ -308,6 +332,95 @@
           { enableHighAccuracy: true, timeout: 10000 }
         );
       });
+    }
+
+    async function startSelfieCamera() {
+      clearAlerts();
+      const video = document.getElementById('cameraPreview');
+      const preview = document.getElementById('selfiePreview');
+      const startBtn = document.getElementById('startCameraBtn');
+      const capBtn = document.getElementById('captureSelfieBtn');
+      const retakeBtn = document.getElementById('retakeSelfieBtn');
+      const status = document.getElementById('cameraStatus');
+
+      liveSelfieBlob = null;
+      preview.classList.add('hidden');
+      retakeBtn.classList.add('hidden');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return showError('Live camera is not supported in this browser. Please use Chrome.');
+      }
+
+      try {
+        stopSelfieCamera();
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 800 }, height: { ideal: 600 } },
+          audio: false
+        });
+        video.srcObject = cameraStream;
+        video.classList.remove('hidden');
+        startBtn.classList.add('hidden');
+        capBtn.classList.remove('hidden');
+        status.textContent = 'Camera active. Look at the camera and tap Capture Selfie.';
+      } catch (err) {
+        showError('Camera permission denied or unavailable: ' + err.message);
+      }
+    }
+
+    function stopSelfieCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+      }
+    }
+
+    function captureLiveSelfie() {
+      const video = document.getElementById('cameraPreview');
+      const preview = document.getElementById('selfiePreview');
+      const capBtn = document.getElementById('captureSelfieBtn');
+      const retakeBtn = document.getElementById('retakeSelfieBtn');
+      const status = document.getElementById('cameraStatus');
+
+      if (!cameraStream || !video.videoWidth) {
+        return showError('Camera is not ready yet.');
+      }
+
+      const maxWidth = 800;
+      let width = video.videoWidth;
+      let height = video.videoHeight;
+      if (width > maxWidth) {
+        height = Math.round((height * maxWidth) / width);
+        width = maxWidth;
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, width, height);
+
+      // Timestamp watermark burned into the photo
+      const stamp = new Date().toLocaleString('en-IN');
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fillRect(0, height - 32, width, 32);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 14px Arial';
+      ctx.fillText(`Green Aura Live • ${stamp}`, 10, height - 11);
+
+      canvas.toBlob((blob) => {
+        canvas.width = 0;
+        canvas.height = 0;
+        if (!blob) return showError('Could not capture selfie.');
+
+        liveSelfieBlob = new File([blob], `selfie-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        preview.src = URL.createObjectURL(blob);
+        preview.classList.remove('hidden');
+        video.classList.add('hidden');
+        capBtn.classList.add('hidden');
+        retakeBtn.classList.remove('hidden');
+        status.textContent = 'Live selfie captured ✓';
+        stopSelfieCamera();
+      }, 'image/jpeg', 0.7);
     }
 
     async function compressImage(file, maxWidth = 800, quality = 0.7) {
@@ -455,10 +568,10 @@
       clearAlerts();
       const btn = document.getElementById('checkInBtn');
       const repName = document.getElementById('repNameInput').value.trim();
-      const selfieFile = document.getElementById('selfieInput').files[0];
+      const selfieFile = liveSelfieBlob;
 
       if (!repName) return showError('Please enter your name.');
-      if (!selfieFile) return showError('Please take a live selfie at the dealer shop.');
+      if (!selfieFile) return showError('Please capture a live selfie at the dealer shop.');
 
       localStorage.setItem('ga_rep_name', repName);
       btn.disabled = true;
@@ -518,7 +631,12 @@
 
         if (vErr) throw vErr;
 
-        document.getElementById('selfieInput').value = '';
+        liveSelfieBlob = null;
+        document.getElementById('selfiePreview').classList.add('hidden');
+        document.getElementById('retakeSelfieBtn').classList.add('hidden');
+        document.getElementById('startCameraBtn').classList.remove('hidden');
+        document.getElementById('cameraStatus').textContent = 'Live camera only — gallery/file uploads are disabled.';
+
         showSuccess(`Checked in at ${dealerName}!`);
         await loadDealers();
         showActiveVisit(visit);
@@ -601,6 +719,7 @@
     });
 
     document.getElementById('logoutBtn').addEventListener('click', async () => {
+      stopSelfieCamera();
       await supabaseClient.auth.signOut();
       appView.classList.add('hidden');
       loginView.classList.remove('hidden');
